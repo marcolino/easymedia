@@ -114,11 +114,16 @@ function applyLanguage() {
     el.textContent = t(el.dataset.i18n);
     if (el.tagName === 'BUTTON')
       tooltip(el, el.textContent);
+    if (el.tagName === 'BUTTON') decorateButton(el, el.textContent, el.dataset.i18n);
   }
   for (const el of document.querySelectorAll('[data-i18n-title]'))
     tooltip(el, t(el.dataset.i18nTitle));
-  document.getElementById('subtitle').textContent = editing ? t('Settings') : t('Choose a channel to watch');
+  document.getElementById('subtitle').textContent = editing ? t('Settings') : '';
+  gear.hidden = editing;
+  power.hidden = editing;
+  document.getElementById('settings-close').hidden = !editing;
   gear.title = t('Settings') + ' (F2)';
+  document.getElementById('guide-button').title = t('Programme guide') + ' (F4)';
   gear.setAttribute('aria-label', gear.title);
   power.title = t('Exit EasyTV') + ' (F10)';
   power.setAttribute('aria-label', power.title);
@@ -154,15 +159,18 @@ function button(label, action, className = '') {
   const b = element('button', className, label);
   b.type = 'button';
   b.addEventListener('click', action);
-  if (label)
+  if (label) {
     tooltip(b, label);
+    if (label !== t('Watch')) decorateButton(b, label);
+  }
   return b;
 }
 
 function fitLayout() {
   shell.style.zoom = '1';
   const margin = 12;
-  const scale = Math.max(0.01, Math.min((window.innerWidth - margin * 2) / shell.scrollWidth, (window.innerHeight - margin * 2) / shell.scrollHeight));
+  const headerHeight = document.querySelector("body > .media-header").getBoundingClientRect().height;
+  const scale = Math.max(0.01, Math.min((window.innerWidth - margin * 2) / shell.scrollWidth, (window.innerHeight - headerHeight - margin * 2) / shell.scrollHeight));
   shell.style.zoom = String(scale);
 }
 
@@ -887,7 +895,7 @@ function closeSettings() {
   window.easyTV.setSettingsScreenOpen(false);
   page.hidden = true;
   home.hidden = false;
-  document.getElementById('subtitle').textContent = t('Choose a channel to watch');
+  document.getElementById('subtitle').textContent = ''; 
   draft = null;
   applyLanguage();
   gear.focus();
@@ -975,10 +983,11 @@ async function initialize() {
     applyLanguage();
     updateToolbar();
   });
-  document.getElementById('app-version').textContent = `${info.version} · build ${info.build}`;
-  document.title = `EasyTV ${info.version} · build ${info.build}`;
+  document.getElementById('app-version').textContent = `${info.version} · build ${info.build} · ${info.date || "—"}`;
+  document.title = `EasyMedia ${info.version} · build ${info.build}`;
   gear.addEventListener('click', () => editing ? closeSettings() : openSettings());
   back.addEventListener('click', closeSettings);
+  document.getElementById('settings-close').addEventListener('click', closeSettings);
   document.getElementById('add-tv-group').addEventListener('click', () => addGroup('tv'));
   document.getElementById('add-radio-group').addEventListener('click', () => addGroup('radio'));
   save.addEventListener('click', saveSettings);

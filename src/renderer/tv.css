@@ -142,3 +142,19 @@ body, button, input, select, textarea {
 }
 #programme-info > * { margin: 4px 0; }
 #programme-progress { width: 100%; height: 8px; accent-color: #4d7dde; }
+
+#programme-banner {
+  left: 24px;
+  right: auto;
+  bottom: 24px;
+  top: auto;
+  width: auto;
+  max-width: 90vw;
+  padding: 12px 20px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, .85);
+  color: #252525;
+  text-align: left;
+  text-shadow: none;
+  transform: none;
+}

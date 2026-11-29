@@ -8,7 +8,7 @@ if (sync && prune)
   throw new Error('Use --sync and --prune separately');
 const overrides = require('../src/locales/translation-overrides.json');
 const keys = new Set();
-for (const file of ['main.js', 'renderer/app.js', 'renderer/index.html', 'renderer/radio.js', 'renderer/radio.html', 'renderer/tv.js', 'renderer/tv.html']) {
+for (const file of ['main.js', 'renderer/app.js', 'renderer/guide.js', 'renderer/index.html', 'renderer/radio.js', 'renderer/radio.html', 'renderer/tv.js', 'renderer/tv.html']) {
   const source = fs.readFileSync(path.join(root, file), 'utf8');
   for (const m of source.matchAll(/\bt\(\s*(['"])(.*?)\1\s*[,)]|data-i18n(?:-title)?="([^"]+)"/g))
     keys.add(m[2] || m[3]);

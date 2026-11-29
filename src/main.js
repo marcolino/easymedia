@@ -19,12 +19,29 @@ const { dictionaries, languages, resolveLanguage, translate } = require('./i18n'
 const { createPreferences } = require('./preferences');
 const buildInfo = require('./config/build-info.json');
 const appVersion = require('../package.json').version;
-const appTitle = `EasyTV ${appVersion} · build ${buildInfo.build}`;
+const appTitle = `EasyMedia ${appVersion} · build ${buildInfo.build}`;
 const appIcon = path.join(__dirname, '../assets/logos/easytv.png');
-// The system tray is disabled unless explicitly enabled.
-const trayEnabled = process.env.EASYTV_TRAY === '1';
+// Background mode is enabled unless explicitly disabled.
+const trayEnabled = process.env.EASYTV_TRAY !== '0';
+let quitting = false;
+let shutdownComplete = false;
+let traySignature = '';
+const seenFile = path.join(app.getPath('userData'), 'recordings-seen.json');
+let seenRecordings = new Set();
+try {
+  seenRecordings = new Set(JSON.parse(fs.readFileSync(seenFile, 'utf8')));
+} catch {}
 const preferences = createPreferences(app, channels, radios);
 const epg = require('./epg-service').createEPGService(app.getPath('userData'), require('./config/epg.json'));
+const scheduler = require('./scheduled-viewing').createScheduler(app.getPath('userData'));
+const recorder = require('./recording').createRecorder(
+  app.getPath('userData'),
+  path.join(app.getPath('videos'), 'EasyTV'),
+  id => channels.find(c => c.id === id)
+);
+let scheduleTimer;
+let warningId;
+let warningController;
 let settingsScreenOpen = false;
 let previewLanguage = null;
 
@@ -218,7 +235,44 @@ function handleRemoteInput(event, input) {
 // ------------------------------------------------------------
 // Main channel-selection window
 // ------------------------------------------------------------
+let guideOpen = false;
+let guideReturnWindow = null;
+
+function toggleGuide(streaming) {
+  if (!mainWindow || mainWindow.isDestroyed()) {
+    return;
+  }
+
+  if (streaming && streamWindow && !streamWindow.isDestroyed()) {
+    guideReturnWindow = streamWindow;
+    mainWindow.show();
+    mainWindow.moveTop();
+    mainWindow.focus();
+  }
+
+  mainWindow.webContents.send('guide-shortcut');
+}
+
+function restoreGuidePlayback() {
+  const target = guideReturnWindow;
+  guideReturnWindow = null;
+
+  if (target && target === streamWindow && !target.isDestroyed()) {
+    target.show();
+    target.moveTop();
+    target.focus();
+  }
+}
+
 function handleAppShortcut(event, input, streaming = false, interactiveWeb = false) {
+  if (input.key === 'F4' && !interactiveWeb && !input.control && !input.alt && !input.meta && !input.shift) {
+    event.preventDefault();
+    if (input.type === 'keyDown' && !input.isAutoRepeat) {
+      cancelChannelNumber();
+      toggleGuide(streaming);
+    }
+    return true;
+  }
   if (!['F2', 'F10'].includes(input.key))
     return false;
   if (input.control || input.alt || input.meta || input.shift)
@@ -228,9 +282,10 @@ function handleAppShortcut(event, input, streaming = false, interactiveWeb = fal
     return true;
   cancelChannelNumber();
   if (input.key === 'F10' && !interactiveWeb) {
-    app.quit();
+    requestPowerOff();
   }
   else {
+    guideReturnWindow = null;
     if (streaming && streamWindow && !streamWindow.isDestroyed())
       streamWindow.close();
     if (mainWindow && !mainWindow.isDestroyed()) {
@@ -242,7 +297,7 @@ function handleAppShortcut(event, input, streaming = false, interactiveWeb = fal
   return true;
 }
 
-function createMainWindow() {
+function createMainWindow(resume = true) {
   settingsScreenOpen = false;
   mainWindow = new BrowserWindow({
     width: 1000,
@@ -264,6 +319,7 @@ function createMainWindow() {
   mainWindow.webContents.on('before-input-event', (event, input) => {
     if (handleAppShortcut(event, input))
       return;
+    if (guideOpen) return;
     if (input.type !== 'keyDown')
       return;
     if (handleRemoteInput(event, input))
@@ -287,7 +343,7 @@ function createMainWindow() {
   const startupWindow = mainWindow;
   startupWindow.loadFile(path.join(__dirname, 'renderer/index.html'));
   const saved = preferences.get().lastStation;
-  if (saved && (saved.type === 'tv' ? channels : radios).some(c => c.id === saved.id)) {
+  if (resume && saved && (saved.type === 'tv' ? channels : radios).some(c => c.id === saved.id)) {
     startupWindow.webContents.once('did-finish-load', () => {
       if (!startupWindow.isDestroyed() && !streamWindow)
         (saved.type === 'radio' ? openRadio(saved.id) : openChannel(saved.id));
@@ -295,6 +351,11 @@ function createMainWindow() {
   }
   mainWindow.on('closed', () => {
     mainWindow = null;
+    if (streamWindow && !streamWindow.isDestroyed()) {
+      streamWindow.close();
+    }
+    guideOpen = false;
+    guideReturnWindow = null;
   });
 }
 // ------------------------------------------------------------
@@ -552,7 +613,7 @@ function openChannel(channelId, forceWeb = false, preview = false) {
   streamWindow = new BrowserWindow({
     width: 1280,
     height: 800,
-    title: `EasyTV - ${channel.name}`,
+    title: `EasyMedia - ${channel.name}`,
     autoHideMenuBar: true,
     fullscreen: true,
     webPreferences: {
@@ -881,56 +942,92 @@ function openChannel(channelId, forceWeb = false, preview = false) {
 function createTray() {
   const icon = nativeImage.createFromPath(appIcon);
   tray = new Tray(icon);
-  tray.setToolTip('EasyTV');
+  tray.setToolTip('EasyMedia');
   updateTrayMenu();
   tray.on('click', showMainFromTray);
 }
 
 function updateTrayMenu() {
-  if (!tray)
-    return;
-  tray.setContextMenu(Menu.buildFromTemplate([
-    {
-      label: t('Open EasyTV'),
-      click: () => {
-        if (mainWindow) {
-          mainWindow.show();
-          mainWindow.focus();
+  if (!tray) return;
+
+  const { entries, folder } = recorder.list();
+  const active = entries.filter(entry => entry.status === 'recording');
+  const pending = entries.filter(entry => entry.status === 'pending');
+  const fresh = entries.filter(entry =>
+    ['completed', 'partial', 'stopped'].includes(entry.status) &&
+    !seenRecordings.has(entry.id)
+  );
+  const signature = JSON.stringify([active, pending.length, fresh.length, folder, t('Exit')]);
+  if (signature === traySignature) return;
+  traySignature = signature;
+
+  const items = [
+    { label: t('Open EasyTV'), click: showMainFromTray },
+    { type: 'separator' },
+    { label: t('Active recordings: {count}', { count: active.length }), enabled: false },
+    ...active.map(entry => ({
+      label: `${entry.name} · ${entry.title}`,
+      submenu: [{
+        label: t('Stop recording'),
+        enabled: !entry.stopRequested,
+        click: () => {
+          recorder.stopRecording(entry.id);
+          updateTrayMenu();
         }
-        else {
-          createMainWindow();
-        }
-      }
-    },
+      }]
+    })),
+    { label: t('Pending recordings: {count}', { count: pending.length }), enabled: false },
+    { label: t('New recordings: {count}', { count: fresh.length }), enabled: false },
     {
-      label: t('Close stream'),
-      click: () => {
-        if (streamWindow && !streamWindow.isDestroyed()) {
-          streamWindow.close();
+      label: t('Open recording folder'),
+      click: async () => {
+        fs.mkdirSync(folder, { recursive: true });
+        const error = await require('electron').shell.openPath(folder);
+        if (!error) {
+          for (const entry of fresh) seenRecordings.add(entry.id);
+          fs.writeFileSync(seenFile, JSON.stringify([...seenRecordings]));
+          updateTrayMenu();
         }
       }
     },
     { type: 'separator' },
-    {
-      label: t('Exit'),
-      click: () => app.quit()
-    }
-  ]));
+    { label: t('Exit'), click: requestQuit }
+  ];
+  tray.setToolTip(active.length ? `EasyMedia · ${t('Active recordings: {count}', { count: active.length })}` : 'EasyMedia');
+  tray.setContextMenu(Menu.buildFromTemplate(items));
 }
 
 function showMainFromTray() {
-  if (mainWindow) {
+  if (mainWindow && !mainWindow.isDestroyed()) {
     mainWindow.show();
     mainWindow.focus();
-  }
-  else {
-    createMainWindow();
+  } else {
+    createMainWindow(false);
   }
 }
-// ------------------------------------------------------------
-// Settings and deliberate power-off
-// ------------------------------------------------------------
+
 function requestPowerOff() {
+  if (trayEnabled && tray && mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.close();
+  } else {
+    void requestQuit();
+  }
+}
+
+async function requestQuit() {
+  if (quitting) return;
+  const entries = recorder.list().entries;
+  if (entries.some(entry => ['pending', 'recording'].includes(entry.status))) {
+    const result = await dialog.showMessageBox({
+      type: 'warning',
+      message: t('Exit with recordings'),
+      buttons: [t('Cancel'), t('Exit')],
+      defaultId: 0,
+      cancelId: 0
+    });
+    if (result.response !== 1) return;
+  }
+  quitting = true;
   app.quit();
 }
 // ------------------------------------------------------------
@@ -1020,6 +1117,7 @@ ipcMain.handle('get-channels', () => channels);
 ipcMain.handle('get-app-info', () => ({
   version: appVersion,
   build: buildInfo.build,
+  date: buildInfo.date || null,
   fullscreen: mainWindow?.isFullScreen() ?? false
 }));
 ipcMain.handle('get-i18n', () => ({ dictionaries, languages, systemLanguage: resolveLanguage('auto', systemLanguages()) }));
@@ -1029,20 +1127,219 @@ ipcMain.on('preview-language', (event, language) => {
     updateTrayMenu();
   }
 });
+ipcMain.on('guide-state', (event, open) => {
+  if (event.sender !== mainWindow?.webContents) {
+    return;
+  }
+
+  guideOpen = open === true;
+  if (!guideOpen) {
+    restoreGuidePlayback();
+  }
+});
+ipcMain.handle('epg-guide', event => {
+  tvAuthorized(event);
+  if (!event.senderFrame || event.senderFrame !== event.sender.mainFrame ||
+      event.senderFrame.url.split(/[?#]/)[0] !== require('url').pathToFileURL(path.join(__dirname, 'renderer/index.html')).href)
+    throw Error('Unauthorized');
+  return epg.schedule(channels);
+});
+function scheduleAuthorized(event) {
+  tvAuthorized(event);
+  epgAuthorized(event);
+}
+
+ipcMain.handle('recording-list', event => {
+  scheduleAuthorized(event);
+  return recorder.list();
+});
+
+ipcMain.handle('recording-folder', async event => {
+  scheduleAuthorized(event);
+  const result = await dialog.showOpenDialog(mainWindow, {
+    defaultPath: recorder.list().folder,
+    properties: ['openDirectory', 'createDirectory']
+  });
+  return result.canceled ? recorder.list() : recorder.setFolder(result.filePaths[0]);
+});
+
+ipcMain.handle('recording-open-folder', async event => {
+  scheduleAuthorized(event);
+  const folder = recorder.list().folder;
+  fs.mkdirSync(folder, { recursive: true });
+  return require('electron').shell.openPath(folder);
+});
+
+ipcMain.handle('recording-add', (event, channelId, start, recurrence) => {
+  scheduleAuthorized(event);
+  const channel = channels.find(c => c.id === channelId);
+  const row = epg.schedule(channels).rows.find(r => r.id === channelId);
+  const programme = row?.programmes.find(p => p.start === start);
+  if (!programme || !channel?.directUrl || channel.service) throw Error('Invalid programme');
+  const entry = {
+    channelId,
+    name: row.name,
+    title: programme.title?.[0]?.text || row.name,
+    start,
+    stop: programme.stop
+  };
+  if (recurrence) {
+    recorder.addRule(entry, recurrence.from, recurrence.until);
+    return recorder.syncRules(epg.schedule(channels).rows);
+  }
+  return recorder.add(entry);
+});
+
+ipcMain.handle('recording-rule-remove', (event, id) => {
+  scheduleAuthorized(event);
+  return recorder.removeRule(id);
+});
+
+ipcMain.handle('recording-cancel', (event, id) => {
+  scheduleAuthorized(event);
+  return recorder.cancel(id);
+});
+
+ipcMain.handle('recording-stop', (event, id) => {
+  scheduleAuthorized(event);
+  return recorder.stopRecording(id);
+});
+
+ipcMain.handle('recording-delete', async (event, id) => {
+  scheduleAuthorized(event);
+  const entry = recorder.list().entries.find(e => e.id === id);
+  if (!entry || ['pending', 'recording'].includes(entry.status)) {
+    throw Error('Recording unavailable');
+  }
+
+  const answer = await dialog.showMessageBox(mainWindow, {
+    type: 'warning',
+    message: t('Delete recording and video file?'),
+    detail: entry.title,
+    buttons: [t('Cancel'), t('Delete')],
+    defaultId: 0,
+    cancelId: 0
+  });
+
+  return answer.response === 1 ? recorder.deleteRecording(id) : recorder.list();
+});
+
+ipcMain.handle('recording-play', async (event, id) => {
+  scheduleAuthorized(event);
+  const entry = recorder.list().entries.find(e => e.id === id && ['completed', 'partial', 'stopped'].includes(e.status));
+  if (!entry?.file || !fs.existsSync(entry.file)) throw Error('Recording unavailable');
+  let filename = entry.file;
+  if (path.extname(filename).toLowerCase() === '.ts') {
+    const output = filename + '.mp4';
+    if (!fs.existsSync(output)) {
+      const temporary = output + '.partial';
+      try {
+        await require('node:util').promisify(require('node:child_process').execFile)(
+          'ffmpeg', ['-nostdin', '-y', '-i', filename, '-map', '0:v:0',
+            '-map', '0:a:0?', '-c', 'copy', '-movflags', '+faststart',
+            '-f', 'mp4', temporary], { windowsHide: true }
+        );
+        fs.renameSync(temporary, output);
+      } catch (error) {
+        fs.rmSync(temporary, { force: true });
+        throw error;
+      }
+    }
+    filename = output;
+  }
+  const player = new BrowserWindow({
+    width: 1100,
+    height: 700,
+    title: entry.title,
+    autoHideMenuBar: true,
+    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true }
+  });
+  player.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  player.webContents.on('will-navigate', event => event.preventDefault());
+  player.webContents.on('before-input-event', (event, input) => {
+    if (input.type === 'keyDown' && input.key === 'Escape') {
+      event.preventDefault();
+      player.close();
+    }
+  });
+  await player.loadFile(path.join(__dirname, 'renderer', 'recording-player.html'), {
+    query: { file: require('node:url').pathToFileURL(filename).href }
+  });
+  return '';
+});
+
+ipcMain.handle('schedule-list', event => {
+  scheduleAuthorized(event);
+  return scheduler.list();
+});
+
+ipcMain.handle('schedule-add', (event, channelId, start) => {
+  scheduleAuthorized(event);
+  const row = epg.schedule(channels).rows.find(r => r.id === channelId);
+  const programme = row?.programmes.find(p => p.start === start);
+  if (!programme || programme.start <= Date.now()) throw Error('Invalid programme');
+  return scheduler.add({
+    id: `${channelId}:${start}`,
+    channelId,
+    name: row.name,
+    title: programme.title?.[0]?.text || row.name,
+    start,
+    stop: programme.stop
+  });
+});
+
+ipcMain.handle('schedule-remove', (event, id) => {
+  scheduleAuthorized(event);
+  return scheduler.remove(id);
+});
+
+function checkScheduledViewing() {
+  if (!mainWindow || settingsScreenOpen) {
+    warningController?.abort();
+    scheduler.due();
+    return;
+  }
+  const upcoming = scheduler.list()[0];
+  if (upcoming && upcoming.start - Date.now() <= 60000 && warningId !== upcoming.id) {
+    warningId = upcoming.id;
+    const parent = streamWindow || mainWindow;
+    if (parent && !parent.isDestroyed()) {
+      warningController = new AbortController();
+      const signal = warningController.signal;
+      void dialog.showMessageBox(parent, {
+        signal,
+        type: 'info',
+        title: t('Scheduled viewing'),
+        message: upcoming.title,
+        detail: t('Automatic channel change within one minute'),
+        buttons: [t('OK'), t('Cancel scheduled viewing')],
+        cancelId: 1
+      }).then(result => {
+        if (!signal.aborted && result.response === 1) scheduler.remove(upcoming.id);
+      }).catch(console.error);
+    }
+  }
+  for (const entry of scheduler.due()) {
+    warningController?.abort();
+    if (channels.some(c => c.id === entry.channelId && !c.service)) {
+      if (guideOpen) mainWindow?.webContents.send('guide-shortcut');
+      openChannel(entry.channelId);
+    }
+  }
+}
+
+ipcMain.handle('epg-refresh', event => {
+  scheduleAuthorized(event);
+  if (!settingsScreenOpen) throw Error('Settings must be open');
+  return epg.update();
+});
+
 ipcMain.handle('epg-status', event => {
   epgAuthorized(event);
   return epg.status();
 });
 
 ipcMain.handle('epg-now-next', (event, id) => {
-  console.log('EPG request:', {
-    senderId: event.sender.id,
-    senderURL: event.sender.getURL(),
-    mainId: mainWindow?.webContents.id,
-    mainURL: mainWindow?.webContents.getURL(),
-    channelId: id
-  });
-
   epgAuthorized(event);
   return epg.programmes(channels.find(c => c.id === id));
 });
@@ -1108,7 +1405,10 @@ ipcMain.handle('reset-profile', async event => {
   app.exit(0);
   return true;
 });
-ipcMain.handle('request-power-off', () => requestPowerOff());
+ipcMain.handle('request-power-off', event => {
+  tvAuthorized(event);
+  requestPowerOff();
+});
 ipcMain.on('settings-screen-state', (event, isOpen) => {
   if (mainWindow && !mainWindow.isDestroyed() && event.sender === mainWindow.webContents) {
     settingsScreenOpen = isOpen === true;
@@ -1139,8 +1439,29 @@ app.whenReady().then(async () => {
   });
   createMainWindow();
   void epg.start();
+  scheduler.due();
+  let lastRuleRefresh = null;
+  scheduleTimer = setInterval(() => {
+    try {
+      const fetchedAt = epg.status().fetchedAt;
+      if (fetchedAt && fetchedAt !== lastRuleRefresh) {
+        recorder.syncRules(epg.schedule(channels).rows);
+        lastRuleRefresh = fetchedAt;
+      }
+      recorder.tick();
+      updateTrayMenu();
+      checkScheduledViewing();
+    }
+    catch (error) {
+      console.error('Scheduled viewing:', error);
+    }
+  }, 1000);
   if (trayEnabled) {
-    createTray();
+    try {
+      createTray();
+    } catch (error) {
+      console.error('EasyTV tray:', error.message);
+    }
   }
   app.on('activate', () => {
     if (!mainWindow)
@@ -1148,15 +1469,21 @@ app.whenReady().then(async () => {
   });
 });
 app.on('window-all-closed', () => {
-  if (!trayEnabled) {
-    app.quit();
+  if (!trayEnabled || !tray) {
+    void requestQuit();
   }
 });
-app.on('before-quit', () => {
+app.on('before-quit', event => {
+  if (shutdownComplete) return;
+  event.preventDefault();
+  if (quitting === 'stopping') return;
+  quitting = 'stopping';
+  clearInterval(scheduleTimer);
   epg.stop();
-  if (streamWindow && !streamWindow.isDestroyed()) {
-    streamWindow.destroy();
-  }
+  void recorder.stop().finally(() => {
+    shutdownComplete = true;
+    app.quit();
+  });
 });
 
 function tvAuthorized(event) {

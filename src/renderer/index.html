@@ -3,25 +3,31 @@
   <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>EasyTV</title>
+    <title>EasyMedia</title>
     <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="guide.css">
   </head>
   <body>
-    <div id="app-shell">
-      <header>
-        <div>
-          <h1>EasyTV <span id="app-version"></span></h1>
-          <p id="subtitle" data-i18n="Choose a channel to watch">Choose a channel to watch</p>
+      <header class="media-header">
+        <div id="media-brand" class="media-brand">
+          <img src="../../assets/logos/easytv.png" alt="">
+          <div><h1>EasyMedia</h1><span id="app-version"></span></div>
         </div>
+        <h2 id="subtitle" class="media-page-title"></h2>
         <div class="header-actions">
-          <span class="status" data-i18n="TV streaming">TV streaming</span><button id="settings-button" class="header-button" type="button" aria-label="Settings" title="Settings">⚙</button><button id="power-button" class="header-button power-button" type="button" aria-label="Exit" title="Exit">⏻</button>
+          <span class="current-clock"></span>
+          <button id="guide-button" class="header-button" type="button" title="Programme guide">▤</button>
+          <button id="settings-button" class="header-button" type="button" title="Settings">⚙</button>
+          <button id="power-button" class="header-button power-button" type="button" title="Exit">⏻</button>
+          <button id="settings-close" class="header-button" type="button" data-i18n-title="Close" hidden>×</button>
         </div>
       </header>
+    <div id="app-shell">
       <main id="channels">
       </main>
       <main id="settings-page" hidden>
         <div class="settings-toolbar">
-          <h2 data-i18n="Settings">Settings</h2>
+          
           <div class="toolbar-buttons">
             <button id="back-button" type="button" data-i18n="Cancel">Cancel</button><button id="save-settings" type="button" data-i18n="Save">Save</button>
           </div>
@@ -111,6 +117,8 @@
       <span id="toast-text" role="status" aria-live="polite"></span><button id="toast-close" type="button" data-i18n-title="Close notification"></button>
     </div>
     <script src="epg-ui.js"></script>
+    <script src="ui-extras.js"></script>
     <script src="app.js"></script>
+    <script src="guide.js"></script>
   </body>
 </html>

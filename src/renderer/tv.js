@@ -173,7 +173,11 @@
   });
   const programmeInfo = $('programme-info');
   const programmeBanner = $('programme-banner');
-  let programmeData = null, programmeTimer, bannerTimer, epgPending = false;
+  let programmeData = null;
+  let programmeTimer;
+  let bannerTimer;
+  let programmeBannerTimer;
+  let epgPending = false;
   programmeInfo.setAttribute('aria-label', t('Programme information'));
   $('programme-channel').textContent = info.channel.name;
 
@@ -227,6 +231,8 @@
     programmeBanner.classList.add('visible');
     bannerTimer = setTimeout(() => {
       banner.classList.remove('visible');
+    }, 1500);
+    programmeBannerTimer = setTimeout(() => {
       programmeBanner.classList.remove('visible');
     }, 1500);
   }, { once: true });
@@ -251,6 +257,7 @@
     clearInterval(progressTimer);
     clearTimeout(programmeTimer);
     clearTimeout(bannerTimer);
+    clearTimeout(programmeBannerTimer);
     clearInterval(watchdog);
     clearInterval(frameTimer);
     clearTimeout(timer);

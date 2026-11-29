@@ -1,0 +1,130 @@
+#epg-guide { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; box-sizing: border-box; border: 0; background: #151922; color: #eee; padding: 16px; }
+#epg-guide[open] { display: flex; flex-direction: column; gap: 12px; }
+.guide-header { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.guide-header h2 { margin: 0 auto 0 0; }
+.guide-scroll { position: relative; overflow: auto; flex: 1; min-height: 0; }
+.guide-row { display: flex; width: max-content; min-height: 80px; }
+.guide-channel { position: sticky; left: 0; z-index: 3; width: 180px; flex: 0 0 180px; box-sizing: border-box; background: #252b37; padding: 8px; overflow: hidden; }
+.guide-track { position: relative; flex-shrink: 0; background: repeating-linear-gradient(90deg,#202632 0 179px,#39414f 179px 180px); }
+.guide-timeline { position: sticky; top: 0; z-index: 5; min-height: 40px; }
+.guide-tick { position: absolute; font-size: 18px; padding: 5px; }
+#epg-guide .guide-programme { position: absolute; top: 2px; height: 76px; box-sizing: border-box; overflow: hidden; text-overflow: ellipsis; white-space: normal; overflow-wrap: anywhere; line-height: 1.2; font-size: 22px; background: #303948; border: 1px solid #465063; border-radius: 3px; padding: 4px; text-align: left; color: inherit; }
+#epg-guide .guide-current { background: #407a57; }
+#epg-guide .guide-selected { background: #365b98; outline: 5px solid #c0e4ff; outline-offset: -5px; box-shadow: inset 0 0 0 8px #172c50; }
+.guide-now { position: absolute; top: 0; bottom: 0; width: 2px; background: #f0a34a; pointer-events: none; z-index: 2; }
+.guide-empty { padding: 10px; display: inline-block; }
+.guide-details { min-height: 80px; max-height: 22vh; overflow: auto; }
+.guide-details p { margin: 6px 0; }
+
+#epg-guide { font-size: 20px; }
+.guide-header h2 { font-size: 28px; }
+#epg-guide .guide-header button, #epg-guide select, #epg-guide .guide-details button { font-size: 18px; }
+.guide-channel { font-size: 22px; align-content: center; }
+.guide-timeline .guide-channel { font-size: 18px; }
+.guide-details { font-size: 20px; }
+.guide-details p { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.guide-scroll { scrollbar-width: auto; }
+
+#epg-guide .guide-current.guide-selected { background: #407a57; }
+
+.guide-reservation {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 8px 0;
+}
+
+#epg-guide button:not(.guide-programme) {
+  padding: 7px 11px;
+  border: 1px solid #525c6f;
+  border-radius: 6px;
+  background: #303948;
+  color: white;
+  cursor: pointer;
+  font-size: 18px;
+}
+
+#epg-guide button:not(.guide-programme):hover {
+  background: #43536a;
+}
+
+#epg-guide select {
+  background: #222a38;
+  color: white;
+  border: 1px solid #525c6f;
+  border-radius: 6px;
+  padding: 8px;
+}
+
+#epg-guide .guide-channel,
+#epg-guide .guide-track {
+  background-color: #222a38;
+}
+
+#epg-guide .guide-programme.guide-recorded { color: #e7c56a; }
+
+.guide-header h2 { margin-right: 0; }
+.guide-header .current-clock { margin: 0 auto 0 8px; }
+.recording-actions { display: flex; gap: 12px; flex-wrap: wrap; margin: 8px 0; }
+
+#epg-guide .recording-actions button + button { margin-left: 0; }
+#epg-guide .guide-reservation { column-gap: 12px; }
+#epg-guide [hidden] { display: none !important; }
+.button-prefix svg { width: 20px; height: 20px; display: block; }
+
+#epg-guide .recording-repeat {
+  background: #222a38;
+  color: white;
+  border: 1px solid #525c6f;
+  border-radius: 8px;
+  padding: 24px;
+  font-size: 20px;
+}
+
+#epg-guide .recording-repeat label:not([hidden]) {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin: 12px 0;
+}
+
+#epg-guide .recordings-panel {
+  flex: 1;
+  max-height: none;
+  min-height: 0;
+  overflow: auto;
+}
+#epg-guide:has(.recordings-panel) .guide-scroll { display: none; }
+#epg-guide .recording-section { margin: 20px 0 8px; color: #e7c56a; }
+#epg-guide .recording-actions { display: flex; flex-wrap: wrap; gap: 12px; }
+#epg-guide .guide-reservation { flex-wrap: wrap; }
+
+/* Compact, icon-only controls matching the main header. */
+#epg-guide { padding: 16px 24px; }
+#epg-guide .guide-header .header-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border: 1px solid #525c6f;
+  border-radius: 9px;
+  background: #28313f;
+  color: #d5dbe5;
+  font-size: 25px;
+  cursor: pointer;
+}
+#epg-guide .guide-header .header-button:hover,
+#epg-guide .guide-date-control:hover .header-button { background: #34445c; }
+.guide-date-control { position: relative; width: 38px; height: 38px; }
+#epg-guide .guide-date-control select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.guide-date-control:focus-within { outline: 2px solid #79a7ed; border-radius: 9px; }

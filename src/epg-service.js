@@ -69,7 +69,17 @@ function createEPGService(profile, config, options = {}) {
     return id ? nowNext(guide, id, now) : { current: null, next: null };
   }
 
-  return { start, stop, update, status, programmes };
+  function schedule(stations) {
+    const rows = stations.filter(s => !s.service).map(s => {
+      const id = resolveChannel(guide, s, config.channelMap);
+      return { id: s.id, name: s.name, number: s.number,
+        programmes: id ? guide.programmes.filter(p => p.channel === id).sort((a,b) => a.start-b.start) : [] };
+    }).sort((a,b) => (a.number ?? Infinity) - (b.number ?? Infinity) || a.name.localeCompare(b.name));
+    const end = rows.reduce((max,r) => r.programmes.reduce((m,p) => Math.max(m,p.stop),max),Date.now());
+    return { rows, end };
+  }
+
+  return { start, stop, update, status, programmes, schedule };
 }
 
 module.exports = { createEPGService, resolveChannel };

@@ -7,5 +7,6 @@ if (!Number.isSafeInteger(info.build) || info.build < 0) {
   throw new Error('Invalid build number');
 }
 info.build++;
+info.date = new Date().toISOString().slice(0, 10);
 fs.writeFileSync(file, JSON.stringify(info, null, 2) + '\n');
 console.log(`EasyTV build ${info.build}`);
