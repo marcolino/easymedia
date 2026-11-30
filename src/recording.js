@@ -35,6 +35,27 @@ function createRecorder(profile, defaultFolder, resolveChannel, options = {}) {
   }
   state.rules ??= [];
   const active = new Map();
+  const stopping = new Map();
+  const exitDelays = options.exitDelays || [5000, 12000, 15000];
+
+  function requestExit(id, child) {
+    if (stopping.has(id)) return;
+    const signal = name => {
+      if (active.get(id) !== child) return;
+      try { child.kill?.(name); } catch { /* Await confirmed closure. */ }
+    };
+    const graceful = setTimeout(() => signal('SIGINT'), exitDelays[0]);
+    const forced = setTimeout(() => signal('SIGKILL'), exitDelays[1]);
+    stopping.set(id, [graceful, forced]);
+    try {
+      if (child.stdin && !child.stdin.writableEnded) child.stdin.end('q\n');
+    } catch { /* Signal escalation remains armed. */ }
+  }
+
+  function clearExit(id) {
+    for (const timer of stopping.get(id) || []) clearTimeout(timer);
+    stopping.delete(id);
+  }
   const probe = options.probe || (filename => {
     const result = spawnSync(mediaTool('ffprobe'), [
       '-v', 'error', '-show_entries', 'format=duration:stream=codec_type',
@@ -200,6 +221,7 @@ function createRecorder(profile, defaultFolder, resolveChannel, options = {}) {
   }
 
   function finish(entry, status) {
+    clearExit(entry.id);
     active.delete(entry.id);
     entry.status = status;
     save();
@@ -207,12 +229,17 @@ function createRecorder(profile, defaultFolder, resolveChannel, options = {}) {
 
   function start(entry, urlIndex = 0) {
     const channel = resolveChannel(entry.channelId);
-    if (!channel?.directUrl || channel.service || !/^https?:\/\//i.test(channel.directUrl)) {
+    const fixture = options.resolveRaiFixture;
+    if (!fixture && (!channel?.directUrl || channel.service || !/^https?:\/\//i.test(channel.directUrl))) {
       finish(entry, 'failed');
       return;
     }
-    const urls = require('./stream-diagnostics').streamURLs(channel);
+    let urls;
     try {
+      // Test-only injection; production never supplies this option.
+      const local = fixture ? require('./stream-resolvers/rai-ffmpeg')
+        .prepareRaiRecordingFixture(fixture(entry.channelId), options) : null;
+      urls = local ? [local.input] : require('./stream-diagnostics').streamURLs(channel);
       fs.mkdirSync(state.folder, { recursive: true });
       const name = `${entry.name} - ${entry.title}`.replace(/[^\p{L}\p{N} ._-]/gu, '_').slice(0, 100);
       const base = `${localStamp(entry.start)}_${name}`;
@@ -224,9 +251,10 @@ function createRecorder(profile, defaultFolder, resolveChannel, options = {}) {
       entry.startedAt = now();
       entry.status = 'recording';
       save();
-      const child = launch(mediaTool('ffmpeg'), [
+      const child = launch(local?.executable || mediaTool('ffmpeg'), [
         '-hide_banner', '-loglevel', 'error', '-n',
-        '-rw_timeout', '15000000', '-i', urls[urlIndex],
+        ...(local ? local.inputArgs : ['-rw_timeout', '15000000']),
+        '-i', urls[urlIndex],
         '-t', String(Math.max(1, Math.ceil((recordingStop(entry) - now()) / 1000))),
         '-map', '0:v:0?', '-map', '0:a:0?',
         '-c', 'copy', '-bsf:a', 'aac_adtstoasc',
@@ -244,15 +272,19 @@ function createRecorder(profile, defaultFolder, resolveChannel, options = {}) {
       });
       child.stdin?.on('error', () => {});
       child.once('error', error => {
-        entry.error = error.message;
-        finish(entry, 'failed');
+        entry.error = fixture ? 'Experimental recording failed' : 'Recording process error';
+        save();
+        // A signal error does not prove that the process has exited.
+        // Keep ownership until the close event, including spawn failures.
       });
       child.once('close', () => {
-        if (!active.has(entry.id)) return;
+        if (active.get(entry.id) !== child) return;
         const result = classify(entry);
-        if (result === 'failed' && !entry.stopRequested && !fs.existsSync(entry.file) &&
+        if (result === 'failed' && !stopping.has(entry.id) && !entry.stopRequested && !fs.existsSync(entry.file) &&
             /Error opening input/i.test(diagnostic) &&
+            !/\b(?:401|403|451)\b|access denied|forbidden|geo.?restrict|unauthorized/i.test(diagnostic) &&
             urlIndex + 1 < urls.length && now() < recordingStop(entry)) {
+          clearExit(entry.id);
           active.delete(entry.id);
           start(entry, urlIndex + 1);
           return;
@@ -260,13 +292,13 @@ function createRecorder(profile, defaultFolder, resolveChannel, options = {}) {
         const status = entry.stopRequested && result !== 'failed' ? 'stopped' : result;
         entry.finishedAt = now();
         if (status === 'failed' || status === 'partial') {
-          entry.error = diagnostic.trim().replace(/https?:\/\/[^\s]+/g, '[URL]') || 'No complete video detected';
+          entry.error = local ? 'Experimental recording incomplete' : (/\b(?:401|403)\b|access denied|forbidden/i.test(diagnostic) ? 'Access denied' : 'No complete video detected');
         }
         finish(entry, status);
       });
     }
     catch (error) {
-      entry.error = error.message;
+      entry.error = fixture ? 'Experimental recording failed' : 'Recording could not start';
       finish(entry, 'failed');
     }
   }
@@ -277,7 +309,7 @@ function createRecorder(profile, defaultFolder, resolveChannel, options = {}) {
       else if (entry.status === 'pending' && recordingStart(entry) <= now()) start(entry);
       else if (entry.status === 'recording' && recordingStop(entry) <= now()) {
         const child = active.get(entry.id);
-        if (child && !child.stdin.writableEnded) child.stdin.end('q\n');
+        if (child) requestExit(entry.id, child);
       }
     }
   }
@@ -314,7 +346,7 @@ function createRecorder(profile, defaultFolder, resolveChannel, options = {}) {
       entry.stopRequested = true;
       save();
       const child = active.get(id);
-      if (child && !child.stdin.writableEnded) child.stdin.end('q\n');
+      if (child) requestExit(id, child);
     }
     return list();
   }
@@ -323,15 +355,11 @@ function createRecorder(profile, defaultFolder, resolveChannel, options = {}) {
     const child = active.get(id);
     if (!child) return list();
     await new Promise((resolve, reject) => {
-      const graceful = setTimeout(() => child.kill('SIGINT'), 5000);
-      const forced = setTimeout(() => child.kill('SIGKILL'), 12000);
       const deadline = setTimeout(() => {
         cleanup();
         reject(Error('Recording did not stop'));
-      }, 15000);
+      }, exitDelays[2]);
       function cleanup() {
-        clearTimeout(graceful);
-        clearTimeout(forced);
         clearTimeout(deadline);
         child.removeListener('close', done);
       }
@@ -349,41 +377,12 @@ function createRecorder(profile, defaultFolder, resolveChannel, options = {}) {
     const entry = state.entries.find(e => e.id === id);
     if (!entry || entry.status === 'deleted') return list();
     if (entry.status === 'pending') cancel(id);
-    const child = active.get(id);
-    if (child) {
-      await new Promise((resolve, reject) => {
-        const timer = setTimeout(() => child.kill(), 5000);
-        const deadline = setTimeout(() => {
-          child.removeListener('close', done);
-          reject(Error('Recording did not stop'));
-        }, 15000);
-        function done() {
-          clearTimeout(timer);
-          clearTimeout(deadline);
-          resolve();
-        }
-        child.once('close', done);
-        stopRecording(id);
-      });
-    }
+    await stopAndWait(id);
     return deleteRecording(id);
   }
 
   async function stop() {
-    const jobs = [...active].map(([id, child]) => new Promise(resolve => {
-      let timer;
-      const done = () => {
-        clearTimeout(timer);
-        resolve();
-      };
-      child.once('close', done);
-      timer = setTimeout(() => {
-        child.kill();
-        done();
-      }, 5000);
-      stopRecording(id);
-    }));
-    await Promise.all(jobs);
+    await Promise.all([...active.keys()].map(id => stopAndWait(id)));
   }
 
   recoverLegacyPaths();

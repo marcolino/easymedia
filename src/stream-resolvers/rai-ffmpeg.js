@@ -5,6 +5,20 @@ const fs = require('node:fs');
 const { spawn } = require('node:child_process');
 const { mediaTool } = require('../media-tools');
 
+// H6d2: a trusted, local fixture only; never supplied by renderer IPC.
+function prepareRaiRecordingFixture(input, options = {}) {
+  if (process.env.EASYMEDIA_EXPERIMENTAL_RAI !== '1') {
+    throw new Error('Experimental RAI recording is disabled');
+  }
+  if (typeof input !== 'string' || !path.isAbsolute(input) ||
+      path.extname(input) !== '.m3u8' || !fs.statSync(input).isFile()) {
+    throw new Error('Expected a local HLS fixture');
+  }
+  const executable = mediaTool('ffmpeg', options.mediaTools);
+  if (!path.isAbsolute(executable)) throw new Error('Bundled FFmpeg unavailable');
+  return { executable, input, inputArgs: ['-protocol_whitelist', 'file'] };
+}
+
 // H6d: offline integration only. No broadcaster URLs or credentials.
 function runRaiFFmpegFixture(input, output, options = {}) {
   if (process.env.EASYMEDIA_EXPERIMENTAL_RAI !== '1') {
@@ -44,4 +58,4 @@ function runRaiFFmpegFixture(input, output, options = {}) {
   });
 }
 
-module.exports = { runRaiFFmpegFixture };
+module.exports = { runRaiFFmpegFixture, prepareRaiRecordingFixture };
