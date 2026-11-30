@@ -71,7 +71,41 @@ jobs:
         run: bash scripts/build-media-tools.sh
 
       - name: Validate bundled media tools and regression tests
-        run: npm run check
+        run: |
+          set -euo pipefail
+
+          platform='${{ matrix.platform }}'
+          arch='${{ matrix.arch }}'
+          suffix=''
+
+          case "$platform" in
+            macos) platform=darwin ;;
+            windows) platform=win32; suffix=.exe ;;
+          esac
+
+          tools="vendor/ffmpeg/$platform-$arch"
+
+          echo "Host architecture: $(uname -m)"
+          echo "Expected architecture: $arch"
+          echo "Expected media tools: $tools"
+
+          find vendor/ffmpeg -maxdepth 2 -type f
+
+          test -x "$tools/ffmpeg$suffix"
+          test -x "$tools/ffprobe$suffix"
+
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            expected="$arch"
+            [[ "$expected" != x64 ]] || expected=x86_64
+
+            lipo "$tools/ffmpeg" -verify_arch "$expected"
+            lipo "$tools/ffprobe" -verify_arch "$expected"
+          fi
+
+          "$tools/ffmpeg$suffix" -version
+          "$tools/ffprobe$suffix" -version
+
+          npm run check
 
       - name: Generate macOS application icon
         if: runner.os == 'macOS'
