@@ -40,6 +40,106 @@
     "favorite": true
   },
   {
+    "id": "raisport",
+    "number": null,
+    "name": "Rai Sport",
+    "logo": "",
+    "group": "RAI",
+    "url": "https://www.raiplay.it/dirette/raisport",
+    "directUrl": "",
+    "favorite": false
+  },
+  {
+    "id": "rairadio2",
+    "number": null,
+    "name": "Rai Radio 2",
+    "logo": "",
+    "group": "RAI",
+    "url": "https://www.raiplay.it/dirette/rairadio2",
+    "directUrl": "",
+    "favorite": false
+  },
+  {
+    "id": "rai4",
+    "number": null,
+    "name": "Rai 4",
+    "logo": "",
+    "group": "RAI",
+    "url": "https://www.raiplay.it/dirette/rai4",
+    "directUrl": "",
+    "favorite": false
+  },
+  {
+    "id": "rai5",
+    "number": null,
+    "name": "Rai 5",
+    "logo": "",
+    "group": "RAI",
+    "url": "https://www.raiplay.it/dirette/rai5",
+    "directUrl": "",
+    "favorite": false
+  },
+  {
+    "id": "raimovie",
+    "number": null,
+    "name": "Rai Movie",
+    "logo": "",
+    "group": "RAI",
+    "url": "https://www.raiplay.it/dirette/raimovie",
+    "directUrl": "",
+    "favorite": false
+  },
+  {
+    "id": "raipremium",
+    "number": null,
+    "name": "Rai Premium",
+    "logo": "",
+    "group": "RAI",
+    "url": "https://www.raiplay.it/dirette/raipremium",
+    "directUrl": "",
+    "favorite": false
+  },
+  {
+    "id": "raistoria",
+    "number": null,
+    "name": "Rai Storia",
+    "logo": "",
+    "group": "RAI",
+    "url": "https://www.raiplay.it/dirette/raistoria",
+    "directUrl": "",
+    "favorite": false
+  },
+  {
+    "id": "italiana",
+    "number": null,
+    "name": "Italiana",
+    "logo": "",
+    "group": "RAI",
+    "url": "https://www.raiplay.it/dirette/italiana",
+    "directUrl": "",
+    "favorite": false
+  },
+  {
+    "id": "raiyoyo",
+    "number": null,
+    "name": "Rai Yoyo",
+    "logo": "",
+    "group": "RAI",
+    "url": "https://www.raiplay.it/dirette/raiyoyo",
+    "directUrl": "",
+    "favorite": false
+  },
+  {
+    "id": "raigulp",
+    "number": null,
+    "name": "Rai Gulp",
+    "logo": "",
+    "group": "RAI",
+    "url": "https://www.raiplay.it/dirette/raigulp",
+    "directUrl": "",
+    "favorite": false
+  },
+  {
     "id": "rete4",
     "number": 4,
     "name": "Rete 4",

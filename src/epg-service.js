@@ -2,7 +2,7 @@
 
 const fs = require('node:fs/promises');
 const path = require('node:path');
-const { refresh, nowNext } = require('./epg');
+const { refresh } = require('./epg');
 
 function normalize(name) {
   return String(name || '').normalize('NFKD').toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -19,42 +19,71 @@ function resolveChannel(guide, station, channelMap = {}) {
 }
 
 function createEPGService(profile, config, options = {}) {
-  const cachePath = path.join(profile, 'epg-cache.json');
+  const sources = [{ id: 'primary', url: config.url, channelMap: config.channelMap },
+    ...(config.providers || [])];
+  const ids = new Set();
+  for (const source of sources) {
+    if (!/^[a-zA-Z0-9_-]+$/.test(source.id || '') || ids.has(source.id)) {
+      throw new Error('Invalid or duplicate EPG provider ID');
+    }
+    ids.add(source.id);
+  }
+  const states = sources.map(source => ({
+    source,
+    cachePath: path.join(profile, source.id === 'primary' ? 'epg-cache.json' : `epg-cache-${source.id}.json`),
+    guide: null,
+    error: null
+  }));
   const interval = (config.refreshHours || 6) * 3600000;
-  let guide = null;
   let pending = null;
   let timer = null;
   let stopped = false;
-  let error = null;
 
   function status() {
-    return { fetchedAt: guide?.fetchedAt || null, channels: guide?.channels.length || 0,
-      programmes: guide?.programmes.length || 0, refreshing: !!pending, error };
+    const providers = states.map(({ source, guide, error }) => ({
+      id: source.id,
+      fetchedAt: guide?.fetchedAt || null,
+      channels: guide?.channels.length || 0,
+      programmes: guide?.programmes.length || 0,
+      error
+    }));
+    return {
+      fetchedAt: Math.max(0, ...providers.map(p => p.fetchedAt || 0)) || null,
+      channels: providers.reduce((sum, p) => sum + p.channels, 0),
+      programmes: providers.reduce((sum, p) => sum + p.programmes, 0),
+      refreshing: !!pending,
+      error: providers.find(p => p.error)?.error || null,
+      providers
+    };
   }
 
   async function update() {
-    if (stopped || !config.url) return status();
+    if (stopped || !states.some(s => s.source.url)) return status();
     if (pending) return pending;
-    pending = (async () => {
+    pending = Promise.all(states.map(async state => {
+      if (!state.source.url) return;
       try {
-        guide = await refresh({ url: config.url, cachePath, fetchImpl: options.fetchImpl });
-        error = null;
+        state.guide = await refresh({ url: state.source.url, cachePath: state.cachePath, fetchImpl: options.fetchImpl });
+        state.error = null;
+      } catch (e) {
+        state.error = state.source.id === 'primary' && states.length === 1 ? e.message : 'EPG refresh failed';
       }
-      catch (e) { error = e.message; }
-      finally { pending = null; }
+    })).then(() => {
+      pending = null;
       return status();
-    })();
+    });
     return pending;
   }
 
   async function start() {
-    try {
-      const cached = JSON.parse(await fs.readFile(cachePath, 'utf8'));
-      if (!guide && cached.version === 1 && Number.isFinite(cached.fetchedAt) && Array.isArray(cached.channels) && Array.isArray(cached.programmes)) guide = cached;
-    }
-    catch { /* Missing or unreadable cache is non-fatal. */ }
-    if (stopped || !config.url) return;
-    if (!guide || Date.now() - guide.fetchedAt >= interval) void update();
+    await Promise.all(states.map(async state => {
+      try {
+        const cached = JSON.parse(await fs.readFile(state.cachePath, 'utf8'));
+        if (!state.guide && cached.version === 1 && Number.isFinite(cached.fetchedAt) && Array.isArray(cached.channels) && Array.isArray(cached.programmes)) state.guide = cached;
+      } catch { /* Missing or unreadable cache is non-fatal. */ }
+    }));
+    if (stopped || !states.some(s => s.source.url) || timer) return;
+    if (states.some(s => s.source.url && (!s.guide || Date.now() - s.guide.fetchedAt >= interval))) void update();
     timer = setInterval(() => void update(), interval);
     timer.unref?.();
   }
@@ -64,16 +93,32 @@ function createEPGService(profile, config, options = {}) {
     clearInterval(timer);
   }
 
+  // Prefer one provider's schedule per station; never mix overlapping broadcasts.
+  function entries(station, now) {
+    let historical = null;
+    for (const { source, guide } of states) {
+      const id = resolveChannel(guide, station, source.channelMap);
+      if (!id) continue;
+      const rows = guide.programmes.filter(p => p.channel === id).sort((a, b) => a.start - b.start);
+      if (rows.some(p => p.stop > now)) return rows;
+      if (rows.length && !historical) historical = rows;
+    }
+    return historical || [];
+  }
+
   function programmes(station, now = Date.now()) {
-    const id = resolveChannel(guide, station, config.channelMap);
-    return id ? nowNext(guide, id, now) : { current: null, next: null };
+    const rows = entries(station, now);
+    return {
+      current: rows.find(p => p.start <= now && now < p.stop) || null,
+      next: rows.find(p => p.start > now) || null
+    };
   }
 
   function schedule(stations) {
+    const now = Date.now();
     const rows = stations.filter(s => !s.service).map(s => {
-      const id = resolveChannel(guide, s, config.channelMap);
       return { id: s.id, name: s.name, number: s.number,
-        programmes: id ? guide.programmes.filter(p => p.channel === id).sort((a,b) => a.start-b.start) : [] };
+        programmes: entries(s, now) };
     }).sort((a,b) => (a.number ?? Infinity) - (b.number ?? Infinity) || a.name.localeCompare(b.name));
     const end = rows.reduce((max,r) => r.programmes.reduce((m,p) => Math.max(m,p.stop),max),Date.now());
     return { rows, end };
