@@ -52,12 +52,21 @@ function validateConfig(data, tvDefaults, radioDefaults) {
       ids.add(item.id);
       if (item.number != null && (!Number.isInteger(item.number) || item.number < 0 || item.number > 9999)) throw Error('Invalid channel number');
       const service = kind === 'tv' && tvIds.has(item.id);
-      const allowed = service ? ['id','number'] : kind === 'tv' ? ['id','name','number','directUrl','url','logo','source'] : ['id','name','number','url','logo','homepage','country','genre','frequency','codec','bitrate','group','favorite'];
+      const originalTV = kind === 'tv' && tvDefaults.some(c => c.id === item.id && !c.service);
+      const allowed = originalTV ? ['id','directUrl','url','alternativeUrls'] : service ? ['id','number'] : kind === 'tv' ? ['id','name','number','directUrl','url','logo','source','alternativeUrls'] : ['id','name','number','url','logo','homepage','country','genre','frequency','codec','bitrate','group','favorite'];
       if (Object.keys(item).some(k => !allowed.includes(k))) throw Error('Unexpected catalogue field');
       if (service) continue;
-      if (typeof item.name !== 'string' || !item.name.trim() || item.name.length > 2048) throw Error('Invalid station name');
-      if (kind === 'tv' && !/^custom-[a-f0-9-]+$/.test(item.id)) throw Error('Invalid custom TV ID');
+      if (!originalTV && (typeof item.name !== 'string' || !item.name.trim() || item.name.length > 2048)) throw Error('Invalid station name');
+      if (kind === 'tv' && !originalTV && !/^custom-[a-f0-9-]+$/.test(item.id)) throw Error('Invalid custom TV ID');
       if (kind === 'tv' ? !item.url && !item.directUrl : !item.url) throw Error('Missing stream URL');
+      if (item.alternativeUrls !== undefined) {
+        if (kind !== 'tv' || !item.directUrl || !Array.isArray(item.alternativeUrls) || item.alternativeUrls.length > 5) throw Error('Invalid alternative URLs');
+        for (const value of item.alternativeUrls) {
+          if (typeof value !== 'string' || value.length > 8192) throw Error('Invalid URL');
+          const u = new URL(value);
+          if (!['http:', 'https:'].includes(u.protocol) || u.username || u.password) throw Error('Invalid URL');
+        }
+      }
       for (const key of ['url','directUrl','logo','homepage']) {
         if (item[key] == null || item[key] === '') continue;
         if (typeof item[key] !== 'string' || item[key].length > 8192) throw Error('Invalid URL');
@@ -78,7 +87,7 @@ function validateConfig(data, tvDefaults, radioDefaults) {
     if (effectiveNumbers.has(number)) throw Error(`Channel number ${number} is already assigned to ${effectiveNumbers.get(number)}`);
     effectiveNumbers.set(number, channel.name);
   }
-  const stage = fs.mkdtempSync(path.join(os.tmpdir(), 'easytv-import-'));
+  const stage = fs.mkdtempSync(path.join(os.tmpdir(), 'easymedia-import-'));
   try {
     writeJSON(path.join(stage, names[1]), data.tv);
     writeJSON(path.join(stage, names[2]), data.radio);

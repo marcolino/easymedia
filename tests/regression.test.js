@@ -10,7 +10,7 @@ const tv = [...require('../src/config/tvs.json'), ...require('../src/config/serv
 const radio = require('../src/config/radios.json');
 
 function profile(run) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'easytv-regression-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'easymedia-regression-'));
   try { run(dir, { getPath: () => dir }); }
   finally { fs.rmSync(dir, { recursive: true, force: true }); }
 }
@@ -71,4 +71,16 @@ test('import rolls back after an injected installation failure', () => profile((
   finally { fs.renameSync = rename; }
   assert.ok(injected);
   for (const name of names) assert.equal(fs.readFileSync(path.join(dir, name), 'utf8'), `old ${name}`);
+}));
+
+test('appearance defaults to system and persists across restart and export', () => profile((dir, app) => {
+  const prefs = createPreferences(app, tv, radio);
+  assert.equal(prefs.get().theme, 'system');
+  for (const theme of ['dark', 'light', 'system']) {
+    prefs.update({ ...prefs.get(), theme });
+    const loaded = createPreferences(app, tv, radio).get();
+    assert.equal(loaded.theme, theme);
+    assert.equal(transfer.validateConfig(transfer.exportConfig(dir, loaded), tv, radio).preferences.theme, theme);
+  }
+  assert.equal(prefs.update({ ...prefs.get(), theme: 'invalid' }).theme, 'system');
 }));

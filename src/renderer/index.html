@@ -6,17 +6,18 @@
     <title>EasyMedia</title>
     <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="guide.css">
+    <link rel="stylesheet" href="stream-diagnostics.css">
   </head>
   <body>
       <header class="media-header">
         <div id="media-brand" class="media-brand">
-          <img src="../../assets/logos/easytv.png" alt="">
+          <img src="../../assets/logos/easymedia.png" alt="">
           <div><h1>EasyMedia</h1><span id="app-version"></span></div>
         </div>
         <h2 id="subtitle" class="media-page-title"></h2>
         <div class="header-actions">
           <span class="current-clock"></span>
-          <button id="guide-button" class="header-button" type="button" title="Programme guide">▤</button>
+          <button id="guide-button" class="header-button" type="button" title="Programme guide"><span class="raised-header-icon">▤</span></button>
           <button id="settings-button" class="header-button" type="button" title="Settings">⚙</button>
           <button id="power-button" class="header-button power-button" type="button" title="Exit">⏻</button>
           <button id="settings-close" class="header-button" type="button" data-i18n-title="Close" hidden>×</button>
@@ -35,6 +36,14 @@
         <h3 data-i18n="General">General</h3>
         <div class="language-row">
           <label for="language-select" data-i18n="Language">Language</label><select id="language-select"></select>
+        </div>
+        <div class="language-row">
+          <label for="theme-select" data-i18n="Appearance">Appearance</label>
+          <select id="theme-select">
+            <option value="system" data-i18n="System theme">System</option>
+            <option value="dark" data-i18n="Dark theme">Dark</option>
+            <option value="light" data-i18n="Light theme">Light</option>
+          </select>
         </div>
         <hr class="section-separator">
         <h3 data-i18n="Television — catalogue and favorites">Television — catalogue and favorites</h3>
@@ -57,8 +66,9 @@
           <div class="accordion-content" hidden>
           <div class="manual-tv-fields">
             <p class="manual-tv-url-hint" data-i18n="At least one TV URL is required">At least one TV URL is required</p><label><span data-i18n="Station name">Station name</span><input id="manual-name"></label><label><span data-i18n="Stream URL">Stream URL</span><input id="manual-directUrl" placeholder="https://…/index.m3u8"></label><label><span data-i18n="Channel number">Channel number</span><input id="manual-number"></label><label><span data-i18n="Logo URL">Logo URL</span><span class="logo-input-row"><input id="manual-logo" placeholder="https://…/logo.png"><button type="button" id="manual-find-logo" data-i18n="Find logo" data-i18n-title="Find logo">Find logo</button></span></label><label><span data-i18n="Official player URL">Official player URL</span><input id="manual-url" placeholder="https://…/player"></label><div class="manual-logo-cell"><span id="manual-logo-preview" class="manual-logo-preview" aria-live="polite" hidden></span></div>
+          <label class="alternative-stream-field"><span data-i18n="Alternative stream URLs">Alternative stream URLs</span><textarea id="manual-alternatives" rows="3" placeholder="https://…/index.m3u8"></textarea><small data-i18n="One URL per line (maximum five)">One URL per line (maximum five)</small></label>
           </div>
-          <button id="manual-preview" data-i18n="Watch">Watch</button> <button id="manual-save" data-i18n="Save channel">Save channel</button> <button id="manual-clear" data-i18n-title="Cancel" class="clear-icon"></button>
+          <button id="manual-diagnose" hidden data-i18n-title="Stream diagnostics for recording" data-i18n="Stream diagnostics">Stream diagnostics</button> <button id="manual-reset-stream" data-i18n="Restore default streams" hidden>Restore default streams</button> <button id="manual-preview" data-i18n="Watch">Watch</button> <button id="manual-save" data-i18n="Save channel">Save channel</button> <button id="manual-clear" data-i18n-title="Cancel" class="clear-icon"></button>
           <p id="manual-status" role="status"></p>
                   </div>
         </div>
@@ -100,6 +110,9 @@
         <hr class="section-separator">
         <h3 data-i18n="Programme guide">Programme guide</h3>
         <button id="refresh-epg" type="button" data-i18n="Refresh programme guide" data-i18n-title="Refresh programme guide">Refresh programme guide</button>
+        <hr class="section-separator">
+        <h3 data-i18n="Recordings">Recordings</h3>
+        <button id="choose-recording-folder" type="button" data-i18n="Recording folder" data-i18n-title="Recording folder">Recording folder</button>
         <div class="reset-profile-section">
           <h3 data-i18n="Configuration">Configuration</h3>
           <p class="settings-description" data-i18n="Export saved settings or replace them with a backup.">Export saved settings or replace them with a backup.</p>

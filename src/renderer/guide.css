@@ -1,16 +1,16 @@
-#epg-guide { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; box-sizing: border-box; border: 0; background: #151922; color: #eee; padding: 16px; }
+#epg-guide { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; box-sizing: border-box; border: 0; background: var(--em-151922, #151922); color: var(--em-text, #fff); padding: 16px; }
 #epg-guide[open] { display: flex; flex-direction: column; gap: 12px; }
 .guide-header { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .guide-header h2 { margin: 0 auto 0 0; }
 .guide-scroll { position: relative; overflow: auto; flex: 1; min-height: 0; }
 .guide-row { display: flex; width: max-content; min-height: 80px; }
-.guide-channel { position: sticky; left: 0; z-index: 3; width: 180px; flex: 0 0 180px; box-sizing: border-box; background: #252b37; padding: 8px; overflow: hidden; }
-.guide-track { position: relative; flex-shrink: 0; background: repeating-linear-gradient(90deg,#202632 0 179px,#39414f 179px 180px); }
+.guide-channel { position: sticky; left: 0; z-index: 3; width: 180px; flex: 0 0 180px; box-sizing: border-box; background: var(--em-252b37, #252b37); padding: 8px; overflow: hidden; }
+.guide-track { position: relative; flex-shrink: 0; background: repeating-linear-gradient(90deg,var(--em-202632, #202632) 0 179px,var(--em-39414f, #39414f) 179px 180px); }
 .guide-timeline { position: sticky; top: 0; z-index: 5; min-height: 40px; }
 .guide-tick { position: absolute; font-size: 18px; padding: 5px; }
-#epg-guide .guide-programme { position: absolute; top: 2px; height: 76px; box-sizing: border-box; overflow: hidden; text-overflow: ellipsis; white-space: normal; overflow-wrap: anywhere; line-height: 1.2; font-size: 22px; background: #303948; border: 1px solid #465063; border-radius: 3px; padding: 4px; text-align: left; color: inherit; }
+#epg-guide .guide-programme { position: absolute; top: 2px; height: 76px; box-sizing: border-box; overflow: hidden; text-overflow: ellipsis; white-space: normal; overflow-wrap: anywhere; line-height: 1.2; font-size: 22px; background: var(--em-303948, #303948); border: 1px solid var(--em-465063, #465063); border-radius: 3px; padding: 8px; text-align: left; color: inherit; }
 #epg-guide .guide-current { background: #407a57; }
-#epg-guide .guide-selected { background: #365b98; outline: 5px solid #c0e4ff; outline-offset: -5px; box-shadow: inset 0 0 0 8px #172c50; }
+#epg-guide .guide-selected { background: #365b98; outline: 2px solid #c0e4ff; outline-offset: -2px; box-shadow: none; }
 .guide-now { position: absolute; top: 0; bottom: 0; width: 2px; background: #f0a34a; pointer-events: none; z-index: 2; }
 .guide-empty { padding: 10px; display: inline-block; }
 .guide-details { min-height: 80px; max-height: 22vh; overflow: auto; }
@@ -37,32 +37,32 @@
 
 #epg-guide button:not(.guide-programme) {
   padding: 7px 11px;
-  border: 1px solid #525c6f;
+  border: 1px solid var(--em-525c6f, #525c6f);
   border-radius: 6px;
-  background: #303948;
-  color: white;
+  background: var(--em-303948, #303948);
+  color: var(--em-text, #fff);
   cursor: pointer;
   font-size: 18px;
 }
 
 #epg-guide button:not(.guide-programme):hover {
-  background: #43536a;
+  background: var(--em-43536a, #43536a);
 }
 
 #epg-guide select {
-  background: #222a38;
-  color: white;
-  border: 1px solid #525c6f;
+  background: var(--em-222a38, #222a38);
+  color: var(--em-text, #fff);
+  border: 1px solid var(--em-525c6f, #525c6f);
   border-radius: 6px;
   padding: 8px;
 }
 
 #epg-guide .guide-channel,
 #epg-guide .guide-track {
-  background-color: #222a38;
+  background-color: var(--em-222a38, #222a38);
 }
 
-#epg-guide .guide-programme.guide-recorded { color: #e7c56a; }
+#epg-guide .guide-programme.guide-recorded { color: var(--em-e7c56a, #e7c56a); }
 
 .guide-header h2 { margin-right: 0; }
 .guide-header .current-clock { margin: 0 auto 0 8px; }
@@ -74,9 +74,9 @@
 .button-prefix svg { width: 20px; height: 20px; display: block; }
 
 #epg-guide .recording-repeat {
-  background: #222a38;
-  color: white;
-  border: 1px solid #525c6f;
+  background: var(--em-222a38, #222a38);
+  color: var(--em-text, #fff);
+  border: 1px solid var(--em-525c6f, #525c6f);
   border-radius: 8px;
   padding: 24px;
   font-size: 20px;
@@ -96,7 +96,7 @@
   overflow: auto;
 }
 #epg-guide:has(.recordings-panel) .guide-scroll { display: none; }
-#epg-guide .recording-section { margin: 20px 0 8px; color: #e7c56a; }
+#epg-guide .recording-section { margin: 20px 0 8px; color: var(--em-e7c56a, #e7c56a); }
 #epg-guide .recording-actions { display: flex; flex-wrap: wrap; gap: 12px; }
 #epg-guide .guide-reservation { flex-wrap: wrap; }
 
@@ -109,15 +109,15 @@
   width: 38px;
   height: 38px;
   padding: 0;
-  border: 1px solid #525c6f;
+  border: 1px solid var(--em-525c6f, #525c6f);
   border-radius: 9px;
-  background: #28313f;
-  color: #d5dbe5;
+  background: var(--em-28313f, #28313f);
+  color: var(--em-d5dbe5, #d5dbe5);
   font-size: 25px;
   cursor: pointer;
 }
 #epg-guide .guide-header .header-button:hover,
-#epg-guide .guide-date-control:hover .header-button { background: #34445c; }
+#epg-guide .guide-date-control:hover .header-button { background: var(--em-34445c, #34445c); }
 .guide-date-control { position: relative; width: 38px; height: 38px; }
 #epg-guide .guide-date-control select {
   position: absolute;
@@ -127,4 +127,86 @@
   opacity: 0;
   cursor: pointer;
 }
-.guide-date-control:focus-within { outline: 2px solid #79a7ed; border-radius: 9px; }
+.guide-date-control:focus-within { outline: 2px solid var(--em-79a7ed, #79a7ed); border-radius: 9px; }
+
+#epg-guide .recordings-panel .guide-reservation { font-family: monospace; padding: 6px 0; margin: 0; border: 0; border-bottom: 1px solid var(--em-465063, #465063); border-radius: 0; }
+
+#epg-guide .recordings-panel button:disabled { opacity: .4; cursor: default; }
+
+#epg-guide .recordings-panel .past-recording {
+  display: grid;
+  grid-template-columns: 15ch minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+}
+
+#epg-guide .recording-status {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 3px 4px;
+  border-radius: 4px;
+  text-align: center;
+  background: var(--em-303948, #303948);
+  color: var(--em-d5dbe5, #d5dbe5);
+  font-size: 0.85em;
+}
+
+#epg-guide .recording-status[data-status="completed"] { background: #233c30; color: #91d6a5; }
+#epg-guide .recording-status[data-status="partial"] { background: #403822; color: #e7c56a; }
+#epg-guide .recording-status[data-status="failed"] { background: #44292d; color: #ef9999; }
+#epg-guide .recording-description { overflow-wrap: anywhere; }
+
+
+/* Appearance palette: dark remains the original design. */
+:root { color-scheme: dark; }
+:root[data-theme="light"] {
+  --em-151922: #f1f3f6;
+  --em-202632: #e7ebf1;
+  --em-222a38: #ffffff;
+  --em-252b37: #e4e9f0;
+  --em-28313f: #e2e7ee;
+  --em-303948: #e5eaf1;
+  --em-34445c: #cbd8e9;
+  --em-39414f: #c2cbd8;
+  --em-43536a: #d1dce9;
+  --em-465063: #b4bfce;
+  --em-525c6f: #a4afbf;
+  --em-79a7ed: #285a9e;
+  --em-d5dbe5: #263346;
+  --em-e7c56a: #805c12;
+  --em-text: #202b3b;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: light) {
+  :root[data-theme="system"] {
+  --em-151922: #f1f3f6;
+  --em-202632: #e7ebf1;
+  --em-222a38: #ffffff;
+  --em-252b37: #e4e9f0;
+  --em-28313f: #e2e7ee;
+  --em-303948: #e5eaf1;
+  --em-34445c: #cbd8e9;
+  --em-39414f: #c2cbd8;
+  --em-43536a: #d1dce9;
+  --em-465063: #b4bfce;
+  --em-525c6f: #a4afbf;
+  --em-79a7ed: #285a9e;
+  --em-d5dbe5: #263346;
+  --em-e7c56a: #805c12;
+  --em-text: #202b3b;
+  color-scheme: light;
+  }
+}
+
+#epg-guide .guide-current, #epg-guide .guide-selected { color: white; }
+#epg-guide .guide-current.guide-recorded, #epg-guide .guide-selected.guide-recorded { color: #e7c56a; }
+
+.recording-delete-progress { width: 100%; height: 4px; accent-color: #4d7dde; }
+.recording-delete-toasts .guide-reservation { flex-wrap: wrap; }
+
+.recording-delete-progress { background: rgba(128, 128, 128, .3); overflow: hidden; }
+.recording-delete-fill { height: 100%; background: #4d7dde; transform-origin: left center; }
+
+#epg-guide .programme-recording-actions .go-to-recordings {
+  margin-left: auto;
+}

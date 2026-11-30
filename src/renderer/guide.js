@@ -13,12 +13,42 @@
   let recordings = { entries: [], folder: "" };
   let recordingChannels = new Set();
   let recordingPanel = false;
+  const startingRecordings = new Map();
+  const stoppingRecordings = new Map();
+
+  function showStarting(button, label = t('Record now')) {
+    button.disabled = true;
+    button.setAttribute('aria-busy', 'true');
+    const width = button.getBoundingClientRect().width;
+    if (width) button.style.minWidth = `${width}px`;
+    const spinner = make('span', 'record-start-spinner');
+    spinner.setAttribute('aria-hidden', 'true');
+    spinner.style.cssText = 'display:inline-block;width:1em;height:1em;box-sizing:border-box;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;vertical-align:middle;margin-right:.4em';
+    button.replaceChildren(spinner, document.createTextNode(label));
+    spinner.animate([{ transform: 'rotate(0deg)' }, { transform: 'rotate(360deg)' }], { duration: 750, iterations: Infinity });
+  }
+
   let data, day, filter = true, selected, timer, generation = 0;
   const lang = () => document.documentElement.lang;
   const time = ms => new Intl.DateTimeFormat(lang(), { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(ms);
   const midnight = ms => { const d = new Date(ms); d.setHours(0, 0, 0, 0); return +d; };
   const nextDay = ms => { const d = new Date(ms); d.setDate(d.getDate() + 1); return +d; };
   const button = (label, fn) => { const b = make('button', '', label); b.type = 'button'; b.title = label; b.onclick = fn; decorateButton(b, label); return b; };
+
+  function warnRecording(status) {
+    if (!status || !dialog.open) return;
+    const labels = { unauthorized: 'Error: unauthorized', timeout: 'Connection timeout',
+      missing: 'FFprobe unavailable', http: 'HTTP error', failed: 'Stream check failed' };
+    const warning = make('dialog', 'stream-diagnostic-dialog');
+    warning.append(make('h2', '', t('Recording stream warning')),
+      make('strong', 'diagnostic-error', t(labels[status] || labels.failed)),
+      make('p', '', t('Recording requested. The stream may be unavailable; check the recording status later.')),
+      button(t('Close'), () => warning.close()));
+    warning.addEventListener('close', () => warning.remove(), { once: true });
+    warning.addEventListener('keydown', e => e.stopPropagation());
+    document.body.append(warning);
+    warning.showModal();
+  }
 
   function closeButton() {
     const b = button('×', close);
@@ -57,7 +87,8 @@
     date.value = day;
     date.onchange = () => { day = +date.value; selected = null; render(true); };
     const iconButton = (label, symbol, fn) => {
-      const b = make('button', 'header-button', symbol);
+      const b = make('button', 'header-button');
+      b.append(make('span', symbol === '×' ? '' : 'raised-header-icon', symbol));
       b.type = 'button';
       b.title = label;
       b.setAttribute('aria-label', label);
@@ -65,7 +96,8 @@
       return b;
     };
     const dateControl = make('div', 'guide-date-control');
-    const dateIcon = make('span', 'header-button', '▦');
+    const dateIcon = make('span', 'header-button');
+    dateIcon.append(make('span', 'raised-header-icon', '▦'));
     dateIcon.setAttribute('aria-hidden', 'true');
     date.title = `${t('Programme date')}: ${date.selectedOptions[0]?.textContent || ''}`;
     date.setAttribute('aria-label', t('Programme date'));
@@ -140,25 +172,57 @@
       details.replaceChildren(make('strong', '', `${cell.row.name} · ${window.epgUI.line(cell.p, lang())}`));
       const descriptions = cell.p.desc || [];
       details.append(make('p', '', (descriptions.find(v => v.lang === lang()) || descriptions[0])?.text || ''));
-      const programmeActions = make('div', 'recording-actions');
+      const programmeActions = make('div', 'recording-actions programme-recording-actions');
       details.append(programmeActions);
       if (cell.p.stop > Date.now() && recordingChannels.has(cell.row.id)) {
         const existing = recordings.entries.find(r => r.channelId === cell.row.id && r.start === cell.p.start && ['pending', 'recording'].includes(r.status));
         const label = existing ? t(existing.status === 'recording' ? 'Stop recording' : 'Cancel recording') : cell.p.start > Date.now() ? t('Schedule recording') : t('Record now');
-        programmeActions.append(button(label, async () => {
+        const starting = !existing && cell.p.start <= Date.now();
+        const recordButton = button(label, async () => {
+          if (startingRecordings.has(cell.key)) return;
+          recordButton.disabled = true;
+          let loadingTimer;
+          if (starting || existing?.status === 'recording') {
+            startingRecordings.set(cell.key, { label, since: Date.now() });
+            loadingTimer = setTimeout(() => showStarting(recordButton, label), 150);
+          }
           try {
             recordings = existing
               ? await (existing.status === 'recording' ? window.easyTV.stopRecording(existing.id) : window.easyTV.cancelRecording(existing.id))
               : cell.p.start > Date.now() ? await scheduleRecording(cell) : await window.easyTV.addRecording(cell.row.id, cell.p.start);
-            render();
+            if (dialog.open && !recordingPanel) render();
+            if (!existing) warnRecording(recordings.streamWarning);
           }
           catch {
             details.append(make('p', '', t('Recording failed: check FFmpeg and destination folder')));
+            recordButton.disabled = false;
+            if (startingRecordings.has(cell.key)) {
+              recordButton.textContent = label;
+              decorateButton(recordButton, label);
+              recordButton.removeAttribute('aria-busy');
+            }
+          } finally {
+            clearTimeout(loadingTimer);
+            if (startingRecordings.has(cell.key)) {
+              startingRecordings.delete(cell.key);
+              if (dialog.open && !recordingPanel && selected === cell.key && !recordButton.isConnected) render();
+            }
           }
-        }));
+        });
+        recordButton.disabled = !!existing?.stopRequested || startingRecordings.has(cell.key);
+        const operation = startingRecordings.get(cell.key);
+        if (operation) {
+          const remaining = Math.max(0, 150 - (Date.now() - operation.since));
+          setTimeout(() => {
+            if (recordButton.isConnected && startingRecordings.get(cell.key) === operation)
+              showStarting(recordButton, operation.label);
+          }, remaining);
+        }
+        programmeActions.append(recordButton);
       }
-      if (!editing)
-        programmeActions.append(button(t('Watch'), () => watch(cell.row)));
+      const recordingsButton = button(t('Go to recordings'), showRecordings);
+      recordingsButton.classList.add('go-to-recordings');
+      programmeActions.append(recordingsButton);
       if (false && cell.p.start > Date.now()) {
         const id = `${cell.row.id}:${cell.p.start}`;
         const booked = reservations.some(r => r.id === id);
@@ -302,6 +366,11 @@
     });
   }
 
+  function ruleDate(value) {
+    const locale = { it: 'it-IT', en: 'en-GB', fr: 'fr-FR', de: 'de-DE' }[lang()] || 'en-GB';
+    return new Intl.DateTimeFormat(locale, { day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(value + 'T12:00:00'));
+  }
+
   function showRecordings() {
     recordingPanel = true;
     const panel = dialog.querySelector('.guide-details');
@@ -309,6 +378,7 @@
     panel.replaceChildren(make('strong', '', t('Recordings')));
     const actions = make('div', 'recording-actions');
     panel.append(actions);
+    renderDeleteToasts(panel);
     actions.append(button(t('Programme guide'), () => {
       recordingPanel = false;
       render();
@@ -317,10 +387,6 @@
       const error = await window.easyTV.openRecordingFolder();
       if (error) panel.append(make('p', '', error));
     }));
-    actions.append(button(t('Recording folder'), async () => {
-      recordings = await window.easyTV.chooseRecordingFolder();
-      showRecordings();
-    }));
     panel.append(make('h3', 'recording-section', t('Recurring rules')));
     if (!recordings.rules?.length) {
       panel.append(make('p', '', t('No recurring rules. Choose a future programme and select all future broadcasts or a date range.')));
@@ -328,7 +394,7 @@
 
     for (const rule of recordings.rules || []) {
       const line = make('div', 'guide-reservation');
-      line.append(make('span', '', `${rule.name} · ${rule.title} · ${rule.from} – ${rule.until || t('All future broadcasts')}`));
+      line.append(make('span', '', `${ruleDate(rule.from)} – ${rule.until ? ruleDate(rule.until) : t('All future broadcasts')} · ${rule.name} · ${rule.title}`));
       line.append(button(t('Delete recurring rule'), async () => {
         recordings = await window.easyTV.removeRecordingRule(rule.id);
         showRecordings();
@@ -345,6 +411,14 @@
       cancelled: t('Recording cancelled'),
       stopped: t('Recording stopped')
     };
+    const shortLabels = {
+      completed: t('Completed'),
+      failed: t('Failed'),
+      partial: t('Partial'),
+      missed: t('Missed'),
+      cancelled: t('Cancelled'),
+      stopped: t('Stopped')
+    };
     const groups = [
       ['Pending recordings', recordings.entries.filter(e => ['pending', 'recording'].includes(e.status))],
       ['Past recordings', recordings.entries.filter(e => !['pending', 'recording'].includes(e.status))]
@@ -355,19 +429,50 @@
       if (!entries.length) panel.append(make('p', '', t('No recordings')));
       for (const entry of [...entries].reverse()) {
         const line = make('div', 'guide-reservation');
-        line.append(make('span', '', `${entry.name} · ${entry.title} · ${labels[entry.status]} · ${recordingRange(entry.recordStart ?? entry.start, entry.recordStop ?? entry.stop, lang())}`));
+        const past = heading === 'Past recordings';
+        if (past) {
+          line.classList.add('past-recording');
+          const badge = make('span', 'recording-status', shortLabels[entry.status] || entry.status);
+          badge.dataset.status = entry.status;
+          line.append(badge);
+        }
+        const description = `${recordingRange(entry.recordStart ?? entry.start, entry.recordStop ?? entry.stop, lang())} · ${entry.name} · ${entry.title}`;
+        line.append(make('span', 'recording-description', past ? description : `${description} · ${labels[entry.status]}`));
         const rowActions = make('div', 'recording-actions');
         line.append(rowActions);
         if (['pending', 'recording'].includes(entry.status)) {
-          rowActions.append(button(t(entry.status === 'recording' ? 'Stop recording' : 'Cancel recording'), async () => {
-            recordings = entry.status === 'recording'
-              ? await window.easyTV.stopRecording(entry.id)
-              : await window.easyTV.cancelRecording(entry.id);
-            showRecordings();
-          }));
+          const stopButton = button(t(entry.status === 'recording' ? 'Stop recording' : 'Cancel recording'), async () => {
+            if (stoppingRecordings.has(entry.id)) return;
+            stopButton.disabled = true;
+            let loadingTimer;
+            if (entry.status === 'recording') {
+              stoppingRecordings.set(entry.id, Date.now());
+              loadingTimer = setTimeout(() => showStarting(stopButton, t('Stop recording')), 150);
+            }
+            try {
+              recordings = entry.status === 'recording'
+                ? await window.easyTV.stopRecording(entry.id)
+                : await window.easyTV.cancelRecording(entry.id);
+            } catch {
+              panel.append(make('p', '', t('Recording unavailable')));
+            } finally {
+              clearTimeout(loadingTimer);
+              stoppingRecordings.delete(entry.id);
+              if (dialog.open && recordingPanel) showRecordings();
+            }
+          });
+          stopButton.disabled = !!entry.stopRequested || stoppingRecordings.has(entry.id);
+          if (stoppingRecordings.has(entry.id)) {
+            const since = stoppingRecordings.get(entry.id);
+            setTimeout(() => {
+              if (stopButton.isConnected && stoppingRecordings.get(entry.id) === since)
+                showStarting(stopButton, t('Stop recording'));
+            }, Math.max(0, 150 - (Date.now() - since)));
+          }
+          rowActions.append(stopButton);
         }
-        if (['completed', 'partial', 'stopped'].includes(entry.status)) {
-          rowActions.append(button(t('Play recording'), async () => {
+        if (!['pending', 'recording'].includes(entry.status)) {
+          const play = button(t('Play recording'), async () => {
             try {
               const error = await window.easyTV.playRecording(entry.id);
               if (error) throw Error(error);
@@ -375,9 +480,11 @@
             catch {
               panel.append(make('p', '', t('Recording unavailable')));
             }
-          }));
+          });
+          play.disabled = !entry.playable;
+          rowActions.append(play);
         }
-        if (!['pending', 'recording'].includes(entry.status)) {
+        {
           rowActions.append(button(t('Delete'), async () => {
             try {
               recordings = await window.easyTV.deleteRecording(entry.id);
@@ -391,6 +498,38 @@
       }
     }
   }
+
+  function renderDeleteToasts(panel) {
+    const stack = make('div', 'recording-delete-toasts');
+    for (const job of recordings.pendingDeletes || []) {
+      const toast = make('div', 'guide-reservation');
+      toast.append(make('span', '', `${t('Recording queued for deletion')}: ${job.title}`));
+      const undo = button(t('Undo deletion'), async () => {
+        recordings = await window.easyTV.undoRecordingDelete(job.id);
+        showRecordings();
+      });
+      undo.disabled = Date.now() >= job.deadline;
+      const progress = make('div', 'recording-delete-progress');
+      const fill = make('div', 'recording-delete-fill');
+      progress.append(fill);
+      const remaining = Math.max(0, Math.min(7000, job.deadline - Date.now()));
+      fill.animate([{ transform: `scaleX(${remaining / 7000})` }, { transform: 'scaleX(0)' }], { duration: remaining, fill: 'forwards', easing: 'linear' });
+      toast.append(undo, progress);
+      stack.append(toast);
+    }
+    panel.append(stack);
+  }
+
+  setInterval(async () => {
+    if (!dialog.open || !recordingPanel) return;
+    try {
+      const next = await window.easyTV.listRecordings();
+      if (JSON.stringify(next) !== JSON.stringify(recordings)) {
+        recordings = next;
+        if (dialog.open && recordingPanel) showRecordings();
+      }
+    } catch { /* The regular guide refresh handles connection errors. */ }
+  }, 1000);
 
   function showReservations() {
     recordingPanel = false;

@@ -1,3 +1,4 @@
+const developerDiagnostics = new URLSearchParams(location.search).get('diagnostics') === '1';
 const shell = document.getElementById('app-shell');
 const home = document.getElementById('channels');
 const page = document.getElementById('settings-page');
@@ -82,7 +83,7 @@ function icon(b, kind) {
   svg.setAttribute('stroke-linecap', 'round');
   svg.setAttribute('stroke-linejoin', 'round');
   const path = document.createElementNS(ns, 'path');
-  path.setAttribute('d', { play: 'M8 5 L19 12 L8 19 Z', edit: 'M16 3 L21 8 L8 21 L3 21 L3 16 Z M13 6 L18 11', trash: 'M3 6H21 M9 6V3H15V6 M5 6L6 21H18L19 6 M10 10V17 M14 10V17', clear: 'M6 6L18 18 M18 6L6 18' }[kind]);
+  path.setAttribute('d', { search: 'M3 12H7L10 5L14 19L17 12H21', play: 'M8 5 L19 12 L8 19 Z', edit: 'M16 3 L21 8 L8 21 L3 21 L3 16 Z M13 6 L18 11', trash: 'M3 6H21 M9 6V3H15V6 M5 6L6 21H18L19 6 M10 10V17 M14 10V17', clear: 'M6 6L18 18 M18 6L6 18' }[kind]);
   svg.append(path);
   b.prepend(svg);
   return b;
@@ -99,6 +100,13 @@ let layoutScheduled = false;
 let localeData;
 let appInfo;
 const languageSelect = document.getElementById('language-select');
+const themeSelect = document.getElementById('theme-select');
+
+function applyTheme() {
+  const theme = (editing ? draft : saved)?.theme || 'system';
+  document.documentElement.dataset.theme = theme;
+  themeSelect.value = theme;
+}
 
 function t(key, values = {}) {
   const preference = (editing ? draft : saved)?.language || 'auto';
@@ -108,6 +116,7 @@ function t(key, values = {}) {
 }
 
 function applyLanguage() {
+  applyTheme();
   const preference = (editing ? draft : saved)?.language || 'auto';
   document.documentElement.lang = preference === 'auto' ? localeData.systemLanguage : preference;
   for (const el of document.querySelectorAll('[data-i18n]')) {
@@ -485,7 +494,7 @@ function renderCatalogue(type, catalogue) {
       handle.title = t('Reorder favorites (Alt+Up/Down)');
       handle.setAttribute('aria-label', handle.title + ': ' + station.name);
       handle.draggable = true;
-      const mime = 'application/x-easytv-' + type;
+      const mime = 'application/x-easymedia-' + type;
       const clearMarks = () => holder.querySelectorAll('.drop-before, .drop-after').forEach(el => el.classList.remove('drop-before', 'drop-after'));
       const after = e => {
         const r = item.getBoundingClientRect();
@@ -570,7 +579,10 @@ function renderCatalogue(type, catalogue) {
       const protectedReason = t('Original stations cannot be edited or deleted. You can remove them from favorites.');
       item.append(
         tvIconButton('play', t('Watch'), () => window.easyTV.previewTV(station.id)),
-        tvIconButton('edit', t('Edit channel'), () => editTV(station), false, station.source || station.service ? '' : protectedReason),
+        ...(developerDiagnostics && station.directUrl && !station.service ? [tvIconButton('search', t('Stream diagnostics for recording'), async () => {
+          await showStreamDiagnostics(station);
+        })] : []),
+        tvIconButton('edit', t('Edit channel'), () => editTV(station), false),
         tvIconButton('trash', t('Delete channel'), () => deleteTV(station), true, station.source ? '' : protectedReason)
       );
     }
@@ -586,11 +598,62 @@ function renderCatalogue(type, catalogue) {
   }
 }
 
+async function showStreamDiagnostics(station, input) {
+  const dialog = element('dialog', 'stream-diagnostic-dialog');
+  const heading = element('h2', '', `${t('Stream diagnostics')} — ${station.name}`);
+  const content = element('div', 'stream-diagnostic-results');
+  content.setAttribute('aria-live', 'polite');
+  content.textContent = t('Checking stream...');
+  const close = button(t('Close'), () => dialog.close());
+  close.disabled = true;
+  dialog.append(heading, content, close);
+  dialog.addEventListener('cancel', event => {
+    if (close.disabled) event.preventDefault();
+  });
+  dialog.addEventListener('keydown', event => event.stopPropagation());
+  dialog.addEventListener('close', () => dialog.remove(), { once: true });
+  document.body.append(dialog);
+  dialog.showModal();
+  const labels = {
+    available: 'Video stream detected', unauthorized: 'Error: unauthorized',
+    http: 'HTTP error', missing: 'FFprobe unavailable',
+    timeout: 'Connection timeout', failed: 'Stream check failed'
+  };
+  const advice = {
+    available: 'Video detected by FFprobe. A complete recording is not guaranteed.',
+    unauthorized: 'The server refused access. Check authorized stream URLs. Viewing may still work in Auto or Web mode.',
+    http: 'Check the stream URL and retry later.',
+    missing: 'Install FFmpeg and FFprobe, then retry.',
+    timeout: 'Check your internet connection and retry.',
+    failed: 'Check the stream URL and format, then retry.'
+  };
+  try {
+    const results = await window.easyTV.diagnoseStream(station.id, input);
+    content.replaceChildren();
+    for (const [i, result] of results.entries()) {
+      const status = labels[result.status] ? result.status : 'failed';
+      const prefix = results.length > 1 ? `${i + 1}: ` : '';
+      const suffix = status === 'http' && result.http ? ` ${result.http}` : '';
+      const row = element('section', 'stream-diagnostic-result');
+      row.append(element('strong', status === 'available' ? 'diagnostic-success' : 'diagnostic-error', prefix + t(labels[status]) + suffix));
+      row.append(element('p', '', t(advice[status])));
+      content.append(row);
+    }
+    if (!results.length) throw Error('No results');
+  } catch {
+    content.replaceChildren(element('strong', 'diagnostic-error', t('Stream check failed')), element('p', '', t(advice.failed)));
+  } finally {
+    close.disabled = false;
+    close.focus();
+  }
+}
+
 function updateToolbar() {
   if (!draft)
     return;
   const normalize = value => JSON.stringify({
     language: value.language || 'auto',
+    theme: value.theme || 'system',
     tvPlayback: Object.entries(value.tvPlayback || {}).sort(),
     favorites: Object.fromEntries(Object.entries(value.favorites).map(([k, v]) => [k, [...v]])),
     groups: value.groups.map(g => ({ ...g, stationIds: [...g.stationIds].sort() }))
@@ -634,7 +697,7 @@ function renderGroups(focusIndex = -1) {
     body.hidden = openGroupId !== group.id;
     toggle.setAttribute('aria-expanded', String(!body.hidden));
     header.append(handle, toggle);
-    const mime = 'application/x-easytv-group';
+    const mime = 'application/x-easymedia-group';
     const clearMarks = () => groupEditor.querySelectorAll('.group-drop-before, .group-drop-after').forEach(el => el.classList.remove('group-drop-before', 'group-drop-after'));
     const after = e => e.clientY > header.getBoundingClientRect().top + header.getBoundingClientRect().height / 2;
     handle.addEventListener('dragstart', e => {
@@ -744,6 +807,7 @@ function renderGroups(focusIndex = -1) {
       // to the group currently being saved.
       const normalize = value => JSON.stringify({
         language: value.language || 'auto',
+        theme: value.theme || 'system',
         tvPlayback: Object.entries(value.tvPlayback || {}).sort(),
         favorites: Object.fromEntries(Object.entries(value.favorites).map(([k, v]) => [k, [...v]])),
         groups: value.groups
@@ -973,6 +1037,12 @@ async function initialize() {
   saved = preferences;
   localeData = i18n;
   appInfo = info;
+  themeSelect.addEventListener('change', () => {
+    if (!editing || saving) return;
+    draft.theme = themeSelect.value;
+    applyTheme();
+    updateToolbar();
+  });
   languageSelect.addEventListener('change', () => {
     if (saving) {
       languageSelect.value = draft.language === 'auto' ? localeData.systemLanguage : draft.language;
@@ -1009,6 +1079,13 @@ async function initialize() {
       }
     });
   }
+  document.getElementById('choose-recording-folder').addEventListener('click', async () => {
+    try {
+      await window.easyTV.chooseRecordingFolder();
+    } catch (error) {
+      notify(t('Error: {message}', { message: error.message }), 'error');
+    }
+  });
   const epgRefresh = document.getElementById('refresh-epg');
   epgRefresh.addEventListener('click', async () => {
     epgRefresh.disabled = true;
@@ -1181,10 +1258,16 @@ const manualFields = ['name', 'directUrl', 'number', 'logo', 'url'];
 
 function editTV(c = null) {
   manualId = c?.id || null;
+  const original = Boolean(c && !c.source && !c.service);
+  tvEl('manual-reset-stream').hidden = !original;
+  tvEl('manual-diagnose').hidden = !developerDiagnostics || Boolean(c?.service);
+  tvEl('manual-preview').hidden = original;
+  tvEl('manual-alternatives').value = (c?.alternativeUrls || []).join('\n');
+  tvEl('manual-alternatives').readOnly = Boolean(c?.service);
   for (const k of manualFields) {
     const field = tvEl('manual-' + k);
     field.value = c?.[k] ?? '';
-    field.readOnly = Boolean(c?.service && !c.source && k !== 'number');
+    field.readOnly = Boolean(c?.service && !c.source && k !== 'number') || (original && !['url', 'directUrl'].includes(k));
   }
   tvEl('manual-status').textContent = '';
   updateLogoPreview('tv');
@@ -1283,6 +1366,20 @@ function setupDebounce() {
 }
 
 function setupTV() {
+  tvEl('manual-diagnose').onclick = () => showStreamDiagnostics({ id: manualId, name: tvEl('manual-name').value }, {
+    directUrl: tvEl('manual-directUrl').value.trim(),
+    alternativeUrls: tvEl('manual-alternatives').value.split(/\r?\n/).map(v => v.trim()).filter(Boolean)
+  });
+  tvEl('manual-reset-stream').onclick = async () => {
+    try {
+      const c = upsertTV(await window.easyTV.resetTVStream(manualId));
+      editTV(c);
+      refreshTV();
+      renderHome();
+    } catch (e) {
+      tvError(e, 'manual-status');
+    }
+  };
   tvEl('tv-search').onclick = () => searchTV();
   tvEl('tv-more').onclick = () => searchTV(true);
   tvEl('tv-clear').onclick = () => {
@@ -1305,6 +1402,7 @@ function setupTV() {
     const d = draft;
     try {
       const input = Object.fromEntries(manualFields.map(k => [k, tvEl('manual-' + k).value.trim()]));
+      input.alternativeUrls = tvEl('manual-alternatives').value.split(/\r?\n/).map(v => v.trim()).filter(Boolean);
       if (!input.directUrl && !input.url) {
         notify(t('At least one TV URL is required'), 'warning');
         return;
@@ -1324,6 +1422,7 @@ function setupTV() {
     const d = draft;
     try {
       const input = Object.fromEntries(manualFields.map(k => [k, tvEl('manual-' + k).value.trim()]));
+      input.alternativeUrls = tvEl('manual-alternatives').value.split(/\r?\n/).map(v => v.trim()).filter(Boolean);
       const wasEdit = !!manualId;
       if (!input.directUrl && !input.url) {
         notify(t('At least one TV URL is required'), 'warning');

@@ -52,11 +52,26 @@ jobs:
       - name: Validate source
         run: npm run check
 
+      - name: Cache media tools
+        id: media-cache
+        uses: actions/cache@v4
+        with:
+          path: vendor/ffmpeg
+          key: media-v1-${{ matrix.runner }}-${{ matrix.arch }}-${{ hashFiles('scripts/build-media-tools.sh') }}
+      - name: Build FFmpeg (Unix)
+        if: runner.os != 'Windows' && steps.media-cache.outputs.cache-hit != 'true'
+        run: |
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            sudo apt-get update
+            sudo apt-get install -y build-essential pkg-config libgnutls28-dev
+          fi
+          bash scripts/build-media-tools.sh
+
       - name: Generate macOS application icon
         run: |
           set -e
-          SOURCE="assets/logos/easytv-512.png"
-          ICONSET="assets/logos/easytv.iconset"
+          SOURCE="assets/logos/easymedia-512.png"
+          ICONSET="assets/logos/easymedia.iconset"
           test -f "$SOURCE"
           mkdir -p "$ICONSET"
           for size in 16 32 128 256 512; do
@@ -64,7 +79,7 @@ jobs:
             double=$((size * 2))
             sips -z "$double" "$double" "$SOURCE" --out "$ICONSET/icon_${size}x${size}@2x.png"
           done
-          iconutil -c icns "$ICONSET" -o assets/logos/easytv.icns
+          iconutil -c icns "$ICONSET" -o assets/logos/easymedia.icns
           rm -rf "$ICONSET"
 
       - name: Inspect Castlabs Electron distribution
@@ -80,7 +95,7 @@ jobs:
         run: |
           set -e
 
-          bundle=$(find dist -type d -iname 'easytv.app' -print -quit)
+          bundle=$(find dist -type d -iname 'easymedia.app' -print -quit)
 
           if [ -z "$bundle" ]; then
             echo "::error::Application bundle not found"
@@ -123,7 +138,7 @@ jobs:
       - name: Upload installers
         uses: actions/upload-artifact@v7
         with:
-          name: easytv-macos-${{ matrix.arch }}
+          name: easymedia-macos-${{ matrix.arch }}
           path: |
             dist/*.dmg
             dist/*.zip

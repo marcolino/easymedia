@@ -31,8 +31,29 @@ function createTVCatalogue(app, originals, fetcher = globalThis.fetch) {
     const webUrl = url(input.url);
     if (!directUrl && !webUrl)
       throw Error('At least one TV URL is required');
-    return { id, name, number, directUrl, url: webUrl, logo: url(input.logo), source };
+    const alternatives = input.alternativeUrls ?? [];
+    if (!Array.isArray(alternatives) || alternatives.length > 5 || alternatives.some(v => typeof v !== 'string' || v.length > 8192))
+      throw Error('Invalid alternative URLs');
+    const alternativeUrls = [...new Set(alternatives.map(v => url(v, true, true)))].filter(v => v !== directUrl);
+    if (alternativeUrls.length && !directUrl) throw Error('Primary stream URL required');
+    return { id, name, number, directUrl, url: webUrl, logo: url(input.logo), source, ...(alternativeUrls.length ? { alternativeUrls } : {}) };
   }
+  function streamOverride(input, original) {
+    const directUrl = url(input.directUrl, false, true);
+    const webUrl = url(input.url);
+    const alternatives = input.alternativeUrls ?? [];
+    if (!directUrl && !webUrl) throw Error('At least one TV URL is required');
+    if (!Array.isArray(alternatives) || alternatives.length > 5 || alternatives.some(v => typeof v !== 'string' || v.length > 8192))
+      throw Error('Invalid alternative URLs');
+    if (alternatives.length && !directUrl) throw Error('Primary stream URL required');
+    return { ...original, directUrl, url: webUrl,
+      alternativeUrls: [...new Set(alternatives.map(v => url(v, true, true)))].filter(v => v !== directUrl) };
+  }
+
+  function streamFields(c) {
+    return { directUrl: c.directUrl || '', url: c.url || '', alternativeUrls: c.alternativeUrls || [] };
+  }
+
   try {
     const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
     // Apply service overrides together before checking the effective numbers.
@@ -55,6 +76,12 @@ function createTVCatalogue(app, originals, fetcher = globalThis.fetch) {
     }
     for (const item of saved) {
       if (overrides.has(item.id)) continue;
+      const original = channels.find(c => c.id === item.id && originalIds.has(c.id) && !c.service);
+      if (original) {
+        try { Object.assign(original, streamOverride(item, original)); }
+        catch (e) { console.warn('TV stream override:', e.message); }
+        continue;
+      }
       if (!/^custom-[a-f0-9-]+$/.test(item.id) || channels.some(c => c.id === item.id))
         continue;
       try {
@@ -72,7 +99,14 @@ function createTVCatalogue(app, originals, fetcher = globalThis.fetch) {
 
   function commit(next) {
     fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(file + '.tmp', JSON.stringify(next.filter(c => !originalIds.has(c.id) || (c.service && (c.number ?? null) !== (originals.find(o => o.id === c.id).number ?? null))).map(c => originalIds.has(c.id) ? { id: c.id, number: c.number ?? null } : c), null, 2) + '\n', { mode: 0o600 });
+    const entries = next.flatMap(c => {
+      const original = originals.find(o => o.id === c.id);
+      if (!original) return [c];
+      if (c.service) return (c.number ?? null) !== (original.number ?? null) ? [{ id: c.id, number: c.number ?? null }] : [];
+      const fields = streamFields(c);
+      return JSON.stringify(fields) !== JSON.stringify(streamFields(original)) ? [{ id: c.id, ...fields }] : [];
+    });
+    fs.writeFileSync(file + '.tmp', JSON.stringify(entries, null, 2) + '\n', { mode: 0o600 });
     fs.renameSync(file + '.tmp', file);
     channels.splice(0, channels.length, ...next);
   }
@@ -169,6 +203,12 @@ function createTVCatalogue(app, originals, fetcher = globalThis.fetch) {
       commit(channels.map(c => c.id === id ? updated : c));
       return updated;
     }
+    const original = originals.find(c => c.id === id && !c.service);
+    if (original) {
+      const updated = streamOverride(input, original);
+      commit(channels.map(c => c.id === id ? updated : c));
+      return updated;
+    }
     if (id && (!channels.some(c => c.id === id) || originalIds.has(id)))
       throw Error('Cannot edit original channel');
     const c = clean(input, id || 'custom-' + randomUUID(), source);
@@ -205,6 +245,14 @@ function createTVCatalogue(app, originals, fetcher = globalThis.fetch) {
     commit(next);
     return item;
   }
-  return { channels, search, save, importChannel, remove, restore, originalIds };
+  function resetStream(id) {
+    const original = originals.find(c => c.id === id && !c.service);
+    if (!original) throw Error('Cannot edit original channel');
+    const updated = { ...original };
+    commit(channels.map(c => c.id === id ? updated : c));
+    return updated;
+  }
+
+  return { channels, search, save, resetStream, importChannel, remove, restore, originalIds };
 }
 module.exports = { createTVCatalogue };

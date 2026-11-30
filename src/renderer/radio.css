@@ -7,8 +7,8 @@
 }
 body {
   margin: 0;
-  background: #151922;
-  color: #fff;
+  background: var(--em-151922, #151922);
+  color: var(--em-text, #fff);
   font: 18px "Open Sans", system-ui, sans-serif;
 }
 header {
@@ -31,12 +31,12 @@ h1 {
   font-size: clamp(28px,5vw,64px);
 }
 p {
-  color: #aab2c0;
+  color: var(--em-aab2c0, #aab2c0);
 }
 canvas {
   width: 100%;
   height: 22vh;
-  background: #222a38;
+  background: var(--em-222a38, #222a38);
   border-radius: 12px;
 }
 .controls {
@@ -45,19 +45,19 @@ canvas {
   gap: 24px;
 }
 button {
-  background: #303948;
-  color: white;
-  border: 1px solid #525c6f;
+  background: var(--em-303948, #303948);
+  color: var(--em-text, #fff);
+  border: 1px solid var(--em-525c6f, #525c6f);
   border-radius: 10px;
   padding: 14px 24px;
   font-size: 24px;
   cursor: pointer;
 }
 button:focus-visible {
-  outline: 3px solid #58d68d;
+  outline: 3px solid var(--em-58d68d, #58d68d);
 }
 #play {
-  color: #58d68d;
+  color: var(--em-58d68d, #58d68d);
 }
 
 button, input, select, textarea {
@@ -67,4 +67,30 @@ button, input, select, textarea {
 /* Slightly tighter Open Sans typography. */
 body, button, input, select, textarea {
   letter-spacing: normal;
+}
+
+
+/* Appearance palette: dark remains the original design. */
+:root { color-scheme: dark; }
+:root[data-theme="light"] {
+  --em-151922: #f1f3f6;
+  --em-222a38: #ffffff;
+  --em-303948: #e5eaf1;
+  --em-525c6f: #a4afbf;
+  --em-58d68d: #207343;
+  --em-aab2c0: #465468;
+  --em-text: #202b3b;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: light) {
+  :root[data-theme="system"] {
+  --em-151922: #f1f3f6;
+  --em-222a38: #ffffff;
+  --em-303948: #e5eaf1;
+  --em-525c6f: #a4afbf;
+  --em-58d68d: #207343;
+  --em-aab2c0: #465468;
+  --em-text: #202b3b;
+  color-scheme: light;
+  }
 }

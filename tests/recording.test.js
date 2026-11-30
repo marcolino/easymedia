@@ -8,7 +8,7 @@ const { PassThrough } = require('node:stream');
 const { createRecorder } = require('../src/recording');
 
 test('recording persists, starts once, writes a file and reports completion', () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'easytv-pvr-'));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'easymedia-pvr-'));
   let time = 1000;
   let child;
   let launches = 0;
@@ -47,7 +47,7 @@ test('recording persists, starts once, writes a file and reports completion', ()
 });
 
 test('stopping an active recording preserves the playable file', () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'easytv-stop-'));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'easymedia-stop-'));
   let child;
   try {
     const recorder = createRecorder(root, root, () => ({ directUrl: 'https://example.org/live' }), {
@@ -75,7 +75,7 @@ test('stopping an active recording preserves the playable file', () => {
 });
 
 test('recurring rules persist, match dates and titles, and avoid duplicates', () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'easytv-repeat-'));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'easymedia-repeat-'));
   const start = +new Date(2026, 11, 1, 20);
   const create = () => createRecorder(root, root, () => ({ directUrl: 'https://example.org/live' }), {
     now: () => start - 86400000,
@@ -102,7 +102,7 @@ test('recurring rules persist, match dates and titles, and avoid duplicates', ()
 });
 
 test('deletion removes the video and keeps recurring duplicate protection', () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'easytv-delete-'));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'easymedia-delete-'));
   try {
     const video = path.join(root, 'test.mp4');
     fs.writeFileSync(video, 'video');
@@ -121,6 +121,86 @@ test('deletion removes the video and keeps recurring duplicate protection', () =
     assert.equal(fs.existsSync(video), false);
     recorder.syncRules([{ id: 'la7', programmes: [{ start, stop: start + 3600000, title: [{ text: 'Test' }] }] }]);
     assert.equal(recorder.list().entries.length, 1);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+
+test('partial recordings with existing nonempty files are playable', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'easymedia-partial-'));
+  try {
+    const file = path.join(root, 'partial.mp4');
+    fs.writeFileSync(file, 'video');
+    fs.writeFileSync(path.join(root, 'recordings.json'), JSON.stringify({
+      folder: root,
+      entries: [{ id: 'partial', status: 'partial', file }],
+      rules: []
+    }));
+    const recorder = createRecorder(root, root, () => null);
+    assert.equal(recorder.list().entries[0].playable, true);
+    fs.truncateSync(file, 0);
+    assert.equal(recorder.list().entries[0].playable, false);
+    fs.unlinkSync(file);
+    assert.equal(recorder.list().entries[0].playable, false);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('legacy recording paths recover only when matching files exist', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'easymedia-migration-'));
+  try {
+    const old = path.join(root, 'EasyTV');
+    const folder = path.join(root, 'EasyMedia');
+    fs.mkdirSync(folder);
+    fs.writeFileSync(path.join(folder, 'partial.mp4'), 'video');
+    fs.writeFileSync(path.join(folder, 'legacy.ts.mp4'), 'video');
+    const file = path.join(root, 'recordings.json');
+    fs.writeFileSync(file, JSON.stringify({ folder: old, entries: [
+      { id: 'a', status: 'partial', file: path.join(old, 'partial.mp4') },
+      { id: 'b', status: 'partial', file: path.join(old, 'missing.mp4') },
+      { id: 'c', status: 'completed', file: path.join(old, 'legacy.ts') }
+    ] }));
+    const create = () => createRecorder(root, folder, () => null);
+    const result = create().list();
+    assert.equal(result.folder, folder);
+    assert.equal(result.entries[0].file, path.join(folder, 'partial.mp4'));
+    assert.equal(result.entries[0].playable, true);
+    assert.equal(result.entries[1].file, path.join(old, 'missing.mp4'));
+    assert.equal(result.entries[1].playable, false);
+    assert.equal(result.entries[2].file, path.join(folder, 'legacy.ts.mp4'));
+    assert.equal(result.entries[2].playable, true);
+    assert.ok(!fs.existsSync(file + '.pre-path-migration.bak'));
+    assert.deepEqual(create().list(), result);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('discard waits for active recording to close before deleting its file', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'easymedia-discard-'));
+  let child;
+  try {
+    const recorder = createRecorder(root, root, () => ({ directUrl: 'https://example.org/live' }), {
+      now: () => 1000,
+      available: () => true,
+      probe: () => 12,
+      spawn: (_command, args) => {
+        child = new EventEmitter();
+        child.stdin = new PassThrough();
+        fs.writeFileSync(args.at(-1), 'video');
+        return child;
+      }
+    });
+    const entry = recorder.add({ channelId: 'la7', name: 'LA7', title: 'Test', start: 1000, stop: 90000 }).entries[0];
+    const pending = recorder.discardRecording(entry.id);
+    assert.ok(fs.existsSync(entry.file));
+    assert.equal(child.stdin.writableEnded, true);
+    child.emit('close', 0);
+    await pending;
+    assert.equal(fs.existsSync(entry.file), false);
+    assert.equal(recorder.list().entries.length, 0);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }

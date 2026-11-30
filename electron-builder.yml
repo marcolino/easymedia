@@ -1,6 +1,7 @@
 appId: it.easytv.app
-productName: EasyTV
-executableName: easytv
+productName: EasyMedia
+executableName: easymedia
+beforePack: ./scripts/verify-media-tools.cjs
 
 electronDownload:
   mirror: https://github.com/castlabs/electron-releases/releases/download/
@@ -14,20 +15,23 @@ files:
 
 # Linux configuration
 linux:
+  extraResources:
+    - from: vendor/ffmpeg/linux-${arch}
+      to: media-tools
   target:
     - deb
   category: AudioVideo
   icon: assets/logos
   syncDesktopName: true
-  maintainer: EasyTV
+  maintainer: EasyMedia
   synopsis: Desktop TV streaming launcher
   description: Simple desktop application for streaming live TV channels.
   desktop:
     entry:
-      Name: EasyTV
+      Name: EasyMedia
       Comment: Desktop TV Streaming
       Categories: AudioVideo;Video;
-      StartupWMClass: easytv
+      StartupWMClass: easymedia
       Terminal: false
 
 deb:
@@ -35,9 +39,12 @@ deb:
 
 # Windows configuration
 win:
+  extraResources:
+    - from: vendor/ffmpeg/win32-${arch}
+      to: media-tools
   target:
     - nsis
-  icon: assets/logos/easytv.ico
+  icon: assets/logos/easymedia.ico
 
 nsis:
   oneClick: false
@@ -48,9 +55,12 @@ nsis:
 
 # MacOS configuration
 mac:
+  extraResources:
+    - from: vendor/ffmpeg/darwin-${arch}
+      to: media-tools
   target:
     - dmg
     - zip
-  icon: assets/logos/easytv.icns
+  icon: assets/logos/easymedia.icns
   identity: null
   hardenedRuntime: false

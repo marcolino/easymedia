@@ -22,27 +22,23 @@ function updateClocks() {
 }
 
 function recordingRange(start, stop, language) {
-  const a = new Date(start);
-  const b = new Date(stop);
-  const day = d => d.getDate();
-  const month = d => d.getMonth() + 1;
-  const year = d => d.getFullYear();
-  const full = d => `${day(d)}/${month(d)}/${year(d)}`;
-  let dates = full(a);
-  if (full(a) !== full(b)) {
-    if (year(a) !== year(b)) dates = `${full(a)}–${full(b)}`;
-    else if (month(a) !== month(b)) dates = `${day(a)}/${month(a)}–${full(b)}`;
-    else dates = `${day(a)}-${full(b)}`;
-  }
-  const words = { it: ['dalle', 'alle'], en: ['from', 'to'], fr: ['de', 'à'], de: ['von', 'bis'] };
-  const [from, to] = words[language] || words.en;
-  return `${dates}, ${from} ${clockTime(start)} ${to} ${clockTime(stop)}`;
+  const locale = { it: 'it-IT', en: 'en-GB', fr: 'fr-FR', de: 'de-DE' }[language] || 'en-GB';
+  const date = new Intl.DateTimeFormat(locale, { day: '2-digit', month: '2-digit', year: 'numeric' });
+  const time = new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  const a = date.format(start);
+  const b = date.format(stop);
+  return `${a} ${time.format(start)} – ${a === b ? '' : b + ' '}${time.format(stop)}`;
 }
 
 function decorateButton(button, label, key) {
+  if (button.classList.contains('accordion-toggle') || button.classList.contains('group-accordion-toggle')) {
+    button.classList.remove('with-prefix');
+    button.textContent = label;
+    return;
+  }
   const symbols = {
     'Play recording': '▶', 'Watch': '▶', 'Preview': '▶',
-    'Recordings': '●', 'Record now': '●', 'Schedule recording': '●',
+    'Recordings': '●', 'Go to recordings': '●', 'Record now': '●', 'Schedule recording': '●',
     'Open recording folder': '▱', 'Recording folder': '▱',
     'Stop recording': '■', 'Delete': '×', 'Delete recurring rule': '×', 'Cancel recording': '×', 'Cancel': '×', 'Save': '✓',
     'Save channel': '✓', 'Save station': '✓', 'Search': '⌕',

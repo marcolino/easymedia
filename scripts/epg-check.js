@@ -9,7 +9,7 @@ async function main() {
   const source = process.argv[2] || require('../src/config/epg.json').url;
   if (!source) throw new Error('Usage: node scripts/epg-check.js <XMLTV file or HTTPS URL> [XMLTV channel ID]');
   const guide = source.startsWith('https://')
-    ? await refresh({ url: source, cachePath: path.join(os.tmpdir(), 'easytv-epg-' + process.pid, 'guide.json') })
+    ? await refresh({ url: source, cachePath: path.join(os.tmpdir(), 'easymedia-epg-' + process.pid, 'guide.json') })
     : await parseXmltv(await fs.readFile(source));
   console.log(`${guide.channels.length} channels, ${guide.programmes.length} programmes`);
   console.log("Skipped programmes:", JSON.stringify(guide.diagnostics, null, 2));

@@ -6,7 +6,7 @@ const path = require('node:path');
 const { createScheduler } = require('../src/scheduled-viewing');
 
 test('scheduled viewing persists, rejects conflicts and fires once', () => {
-  const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'easytv-schedule-'));
+  const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'easymedia-schedule-'));
   let now = 1000;
   try {
     const scheduler = createScheduler(profile, () => now);

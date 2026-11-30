@@ -1,12 +1,12 @@
-# EasyTV — Build and Development Guide
+# EasyMedia — Build and Development Guide
 
 ## Requirements and setup
 
-Use Node.js 22, npm and Git. EasyTV uses Castlabs Electron `46.0.0-alpha.7+wvcus`, electron-builder `^26.18.1`, hls.js and locally packaged Open Sans. Do not substitute standard Electron for Castlabs without evaluating DRM support.
+Use Node.js 22, npm and Git. EasyMedia uses Castlabs Electron `46.0.0-alpha.7+wvcus`, electron-builder `^26.18.1`, hls.js and locally packaged Open Sans. Do not substitute standard Electron for Castlabs without evaluating DRM support.
 
 ```bash
-git clone https://github.com/marcolino/easytv.git
-cd easytv
+git clone https://github.com/marcolino/easymedia.git
+cd easymedia
 npm ci
 npm run check
 npm start
@@ -85,18 +85,18 @@ From a clean checkout with the release documentation installed:
 npm version 1.1.0 --no-git-tag-version
 npm run check
 git add package.json package-lock.json README.md BUILD.md CHANGELOG.md
-git commit -m "Prepare EasyTV 1.1.0"
+git commit -m "Prepare EasyMedia 1.1.0"
 git push origin main
 ```
 
 Ensure all preceding source changes are committed and pushed before tagging. Review the diff, run the manual build if desired, then:
 
 ```bash
-git tag -a v1.1.0 -m "EasyTV 1.1.0"
+git tag -a v1.1.0 -m "EasyMedia 1.1.0"
 git push origin v1.1.0
 ```
 
-Review the resulting draft at https://github.com/marcolino/easytv/releases. Verify all seven installers and `SHA256SUMS.txt`, and replace generated notes with the 1.1.0 section of CHANGELOG.md if desired. Do not publish until the desired runtime checks are complete; label macOS builds experimental. Download the assets and run `sha256sum -c SHA256SUMS.txt` on Linux.
+Review the resulting draft at https://github.com/marcolino/easymedia/releases. Verify all seven installers and `SHA256SUMS.txt`, and replace generated notes with the 1.1.0 section of CHANGELOG.md if desired. Do not publish until the desired runtime checks are complete; label macOS builds experimental. Download the assets and run `sha256sum -c SHA256SUMS.txt` on Linux.
 
 ### macOS and DRM
 
@@ -104,7 +104,7 @@ The current macOS packages are not Developer ID signed or notarized. Packaging f
 
 ## Profiles and configuration safety
 
-Development uses `easytv-dev` and packaged builds use `easytv` under the OS application-data directory. On Linux these are normally under `~/.config/`. Export/import operates on saved settings and catalogues, not browser sessions. Import validates before replacement, creates `import-backup-*` and rolls back on installation failure. Factory reset creates `reset-backup-*` and restores defaults while retaining browser sessions. Close EasyTV before manually restoring backup JSON files. Never commit personal profiles or exported configurations containing private URLs.
+Development uses `easymedia-dev` and packaged builds use `easymedia` under the OS application-data directory. On Linux these are normally under `~/.config/`. Export/import operates on saved settings and catalogues, not browser sessions. Import validates before replacement, creates `import-backup-*` and rolls back on installation failure. Factory reset creates `reset-backup-*` and restores defaults while retaining browser sessions. Close EasyMedia before manually restoring backup JSON files. Never commit personal profiles or exported configurations containing private URLs.
 
 ## Manual regression checklist
 
@@ -117,4 +117,41 @@ Development uses `easytv-dev` and packaged builds use `easytv` under the OS appl
 - Netflix login, playback and ordinary typing; F10 returns to Home from interactive services.
 - Install and run on each target OS; verify icons, fonts, audio, DRM and fullscreen. Physical macOS and IR hardware tests remain pending.
 
-Rai Storia may require a manual Play click in its official player. Stream URLs and third-party sites can change independently of EasyTV. Do not mark untested platforms or services as verified.
+Rai Storia may require a manual Play click in its official player. Stream URLs and third-party sites can change independently of EasyMedia. Do not mark untested platforms or services as verified.
+
+## Bundled FFmpeg and FFprobe (1.2-G)
+
+Release CI builds FFmpeg 7.1.1 from upstream source on each native target,
+with GPL/nonfree components disabled and HTTPS enabled. The source archive,
+LGPL notice, configuration log and build script accompany the executables in
+`resources/media-tools`. Linux uses the host GnuTLS shared libraries; macOS
+uses Secure Transport and Windows uses Schannel. Review the dependency and
+license inventory before publishing. The upstream download is version-pinned;
+set `FFMPEG_SHA256` to a trusted upstream checksum to verify the archive.
+
+For local Linux x64 packaging:
+
+```bash
+sudo apt install build-essential pkg-config libgnutls28-dev curl xz-utils
+bash scripts/build-media-tools.sh
+npm run build:linux
+```
+
+On macOS use the native Xcode command-line tools and the same shell script.
+Windows builds use the MSYS2 MINGW64 environment in release CI. Local
+cross-platform packaging requires prebuilt target resources in
+`vendor/ffmpeg/<node-platform>-<arch>`; the build script itself is native-only.
+Packaging fails if the target resources are missing. Development `npm start`
+continues to use system FFmpeg if no local bundle is present.
+
+Before release, run both packaged tools with `-version`, check HTTPS support,
+and test recording and diagnostics on each target. Do not publish until the
+native builds and redistribution review pass.
+
+### Media tool cache (1.2-G2)
+
+CI caches vendor/ffmpeg by runner, architecture and build-script hash.
+Change the cache version when the underlying toolchain or dependencies change.
+Linux release builds use Ubuntu 24.04; runtime compatibility with older systems
+is not established. Check dynamic dependencies on a clean target installation.
+Manual stream diagnostics are available with `EASYMEDIA_DIAGNOSTICS=1 npm start`.

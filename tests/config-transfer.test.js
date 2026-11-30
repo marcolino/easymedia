@@ -9,7 +9,7 @@ const tv = [...require('../src/config/tvs.json'), ...require('../src/config/serv
 const radio = require('../src/config/radios.json');
 
 test('configuration round trip, backup, and validation', () => {
-  const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'easytv-test-'));
+  const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'easymedia-test-'));
   try {
     const preferences = createPreferences({ getPath: () => profile }, tv, radio).get();
     const data = transfer.exportConfig(profile, preferences);
@@ -33,7 +33,7 @@ test('configuration round trip, backup, and validation', () => {
 });
 
 test('service number overrides are applied before validation, independent of order', () => {
-  const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'easytv-test-'));
+  const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'easymedia-test-'));
   try {
     const preferences = createPreferences({ getPath: () => profile }, tv, radio).get();
     const data = transfer.exportConfig(profile, preferences);

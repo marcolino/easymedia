@@ -1,0 +1,32 @@
+:root { color-scheme: dark; --bg: #20242c; --fg: #e4e8ef; --line: #414955; --button: #303640; --green: #72cf90; --red: #f27b7b; --amber: #edb45a; }
+:root[data-theme="light"] { color-scheme: light; --bg: #f4f5f7; --fg: #252b35; --line: #cbd0d8; --button: #e4e8ef; --green: #20743d; --red: #b32929; --amber: #916000; }
+@media (prefers-color-scheme: light) { :root[data-theme="system"] { color-scheme: light; --bg: #f4f5f7; --fg: #252b35; --line: #cbd0d8; --button: #e4e8ef; --green: #20743d; --red: #b32929; --amber: #916000; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 14px system-ui, sans-serif; height: 100vh; display: flex; flex-direction: column; }
+header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px; border-bottom: 1px solid var(--line); }
+h1 { font-size: 16px; margin: 0 0 4px; }
+main { overflow: auto; padding: 0 12px; flex: 1; }
+.recording { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.status { flex: 0 0 20px; text-align: center; font-size: 18px; }
+.recording-status, .failed, .missed { color: var(--red); }
+.completed, .stopped { color: var(--green); }
+.partial { color: var(--amber); }
+.actions { display: flex; gap: 8px; margin-left: auto; }
+button { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; background: var(--button); color: var(--fg); border: 1px solid var(--line); border-radius: 4px; cursor: pointer; }
+button:disabled { opacity: .35; cursor: default; }
+button:focus-visible { outline: 2px solid #4d7dde; }
+svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+#error { color: var(--red); padding: 0 12px; }
+
+.recording-date { flex: 0 0 18ch; font: 12px monospace; white-space: nowrap; }
+.http-error { color: var(--red); flex-shrink: 0; font-size: 12px; }
+.delete-toast { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; border-top: 1px solid var(--line); }
+.delete-toast span { flex: 1; }
+.delete-toast button { width: auto; padding: 0 8px; }
+.delete-toast progress { width: 100%; height: 4px; accent-color: #4d7dde; }
+
+.status.partial { display: flex; align-items: center; justify-content: center; color: var(--amber); }
+.status.partial svg { width: 18px; height: 18px; flex-shrink: 0; stroke-width: 2; }
+.delete-countdown { width: 100%; height: 4px; background: var(--line); overflow: hidden; }
+.delete-countdown > div { height: 100%; background: #4d7dde; transform-origin: left center; }

@@ -6,7 +6,7 @@ const channels = require('./channels');
 let mainWindow = null;
 let streamWindow = null;
 let tray = null;
-const appIcon = path.join(__dirname, '../assets/logos/easytv.png');
+const appIcon = path.join(__dirname, '../assets/logos/easymedia.png');
 
 app.commandLine.appendSwitch(
   'autoplay-policy',
@@ -25,7 +25,7 @@ function createMainWindow() {
     autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
-      partition: 'persist:easytv',
+      partition: 'persist:easymedia',
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true
@@ -46,7 +46,7 @@ function hideCursor(window) {
       window.__easyTVCursorInstalled = true;
 
       const style = document.createElement('style');
-      style.id = 'easytv-cursor-style';
+      style.id = 'easymedia-cursor-style';
 
       document.documentElement.appendChild(style);
 
@@ -120,7 +120,7 @@ function hideLA7Cursor(window) {
       window.__easyLA7CursorInstalled = true;
 
       const style = document.createElement('style');
-      style.id = 'easytv-la7-cursor';
+      style.id = 'easymedia-la7-cursor';
 
       style.textContent = \`
         html, body, *,
@@ -355,7 +355,7 @@ function openChannel(channelId) {
       preload: channel.id === 'la7'
         ? path.join(__dirname, 'stream-preload.js')
         : undefined,
-      partition: 'persist:easytv',
+      partition: 'persist:easymedia',
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true

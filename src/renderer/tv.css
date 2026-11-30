@@ -158,3 +158,10 @@ body, button, input, select, textarea {
   text-shadow: none;
   transform: none;
 }
+
+:root[data-theme="light"] aside { background: #f1f3f6ed; color: #202b3b; }
+:root[data-theme="light"] aside button { background: #e2e7ee; color: #202b3b; }
+@media (prefers-color-scheme: light) {
+  :root[data-theme="system"] aside { background: #f1f3f6ed; color: #202b3b; }
+  :root[data-theme="system"] aside button { background: #e2e7ee; color: #202b3b; }
+}

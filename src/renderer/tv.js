@@ -64,6 +64,8 @@
 
   const frameTimer = setInterval(rememberFrame, 500);
   let hls, timer, lastProgress = Date.now(), lastTime = -1, attempts = 0, failed = false, retryTimer, generation = 0;
+  const urls = [...new Set([info.channel.directUrl, ...(info.channel.alternativeUrls || [])].filter(Boolean))];
+  let urlIndex = 0;
   $('name').textContent = info.channel.name;
   $('web').textContent = t('Official player');
   $('retry').textContent = t('Retry');
@@ -75,6 +77,7 @@
   $('web').onclick = () => api.directTVWeb();
   $('retry').onclick = () => {
     attempts = 0;
+    urlIndex = 0;
     start();
   };
 
@@ -120,6 +123,12 @@
       retryTimer = setTimeout(start, 3000);
       return;
     }
+    if (urlIndex + 1 < urls.length) {
+      urlIndex++;
+      attempts = 0;
+      retryTimer = setTimeout(start, 3000);
+      return;
+    }
     spinner.hidden = true;
     if (info.mode === 'auto') {
       api.directTVWeb();
@@ -153,7 +162,7 @@
       if (token === generation)
         video.play().catch(e => fail(e.message));
     });
-    hls.loadSource(info.channel.directUrl);
+    hls.loadSource(urls[urlIndex]);
     hls.attachMedia(video);
   }
   video.addEventListener('playing', () => {

@@ -237,9 +237,9 @@ function renderCatalogue(type, catalogue) {
       handle.dataset.stationId = station.id;
       handle.title = t('Reorder favorites (Alt+Up/Down)'); handle.setAttribute('aria-label', handle.title + ': ' + station.name);
       handle.draggable = true;
-      handle.addEventListener('dragstart', e => { e.dataTransfer.setData('application/x-easytv-'+type, station.id); e.dataTransfer.effectAllowed = 'move'; });
-      item.addEventListener('dragover', e => { if (e.dataTransfer.types.includes('application/x-easytv-'+type)) { e.preventDefault(); e.dataTransfer.dropEffect='move'; } });
-      item.addEventListener('drop', e => { e.preventDefault(); reorder(e.dataTransfer.getData('application/x-easytv-'+type), selected.indexOf(station.id)); });
+      handle.addEventListener('dragstart', e => { e.dataTransfer.setData('application/x-easymedia-'+type, station.id); e.dataTransfer.effectAllowed = 'move'; });
+      item.addEventListener('dragover', e => { if (e.dataTransfer.types.includes('application/x-easymedia-'+type)) { e.preventDefault(); e.dataTransfer.dropEffect='move'; } });
+      item.addEventListener('drop', e => { e.preventDefault(); reorder(e.dataTransfer.getData('application/x-easymedia-'+type), selected.indexOf(station.id)); });
       handle.addEventListener('keydown', e => { if (e.altKey && ['ArrowUp','ArrowDown'].includes(e.key)) { e.preventDefault(); reorder(station.id, selected.indexOf(station.id)+(e.key==='ArrowUp'?-1:1)); } });
       item.append(handle);
     }

@@ -1,14 +1,45 @@
+
+const { mediaTool } = require('./media-tools');
 const { app, BrowserWindow, ipcMain, Tray, Menu, nativeImage, components, session, globalShortcut, dialog } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 
-// Isolate development preferences and browser sessions from installed builds.
-if (!app.isPackaged) {
-  const devData = path.join(app.getPath('appData'), 'easytv-dev');
-  fs.mkdirSync(devData, { recursive: true });
-  app.setPath('userData', devData);
-  app.setPath('sessionData', devData);
+if (process.platform === 'linux') {
+  app.setDesktopName('easymedia.desktop');
+  app.commandLine.appendSwitch('class', 'easymedia');
 }
+
+// Migrate only when the destination does not exist. Never merge profiles.
+const suffix = app.isPackaged ? '' : '-dev';
+const profile = path.join(app.getPath('appData'), `easymedia${suffix}`);
+const legacyProfile = path.join(app.getPath('appData'), `easytv${suffix}`);
+if (!fs.existsSync(profile) && fs.existsSync(legacyProfile)) {
+  fs.renameSync(legacyProfile, profile);
+}
+fs.mkdirSync(profile, { recursive: true });
+// Preserve an existing session partition; prefer the new one if both exist.
+const partitions = path.join(profile, 'Partitions');
+const sessionPartition = !fs.existsSync(path.join(partitions, 'easymedia')) &&
+  fs.existsSync(path.join(partitions, 'easytv')) ? 'persist:easytv' : 'persist:easymedia';
+app.setPath('userData', profile);
+app.setPath('sessionData', profile);
+
+// Acquire the profile-specific lock before opening catalogues or recording state.
+if (!app.requestSingleInstanceLock()) {
+  app.exit(0);
+  return;
+}
+
+let reopenRequested = false;
+app.on('second-instance', () => {
+  if (!app.isReady() || !mainWindow) {
+    reopenRequested = true;
+    if (app.isReady() && startupComplete) showMainFromTray();
+    return;
+  }
+  if (!quitting) showMainFromTray();
+});
+let startupComplete = false;
 
 const tvCatalogue = require('./tv-catalogue').createTVCatalogue(app, [...require('./config/tvs.json'), ...require('./config/services.json')]);
 const channels = tvCatalogue.channels;
@@ -20,9 +51,9 @@ const { createPreferences } = require('./preferences');
 const buildInfo = require('./config/build-info.json');
 const appVersion = require('../package.json').version;
 const appTitle = `EasyMedia ${appVersion} · build ${buildInfo.build}`;
-const appIcon = path.join(__dirname, '../assets/logos/easytv.png');
+const appIcon = path.join(__dirname, '../assets/logos/easymedia.png');
 // Background mode is enabled unless explicitly disabled.
-const trayEnabled = process.env.EASYTV_TRAY !== '0';
+const trayEnabled = (process.env.EASYMEDIA_TRAY ?? process.env.EASYTV_TRAY) !== '0';
 let quitting = false;
 let shutdownComplete = false;
 let traySignature = '';
@@ -36,7 +67,7 @@ const epg = require('./epg-service').createEPGService(app.getPath('userData'), r
 const scheduler = require('./scheduled-viewing').createScheduler(app.getPath('userData'));
 const recorder = require('./recording').createRecorder(
   app.getPath('userData'),
-  path.join(app.getPath('videos'), 'EasyTV'),
+  path.join(app.getPath('videos'), 'EasyMedia'),
   id => channels.find(c => c.id === id)
 );
 let scheduleTimer;
@@ -55,6 +86,8 @@ function t(key, values) {
 let mainWindow = null;
 let streamWindow = null;
 let tray = null;
+let recordingsPopup = null;
+let popupBusy = false;
 let currentChannelId = null;
 let currentRadioId = null;
 let lastSelection = null;
@@ -74,10 +107,10 @@ function showChannelDigits() {
   win.webContents.executeJavaScript(`(() => {
     const host = document.fullscreenElement || document.body;
     if (!host || /^(VIDEO|IFRAME)$/.test(host.tagName)) return;
-    let osd = document.getElementById('easytv-number-osd');
+    let osd = document.getElementById('easymedia-number-osd');
     if (!osd) {
       osd = document.createElement('div');
-      osd.id = 'easytv-number-osd';
+      osd.id = 'easymedia-number-osd';
       Object.assign(osd.style, { position: 'fixed', left: '4vw', bottom: '4vh', zIndex: '2147483647', background: 'rgba(255,255,255,.75)', color: '#111', padding: '.15em .4em', borderRadius: '8px', font: 'bold 8vh system-ui', pointerEvents: 'none', transition: 'opacity 100ms' });
     }
     host.appendChild(osd);
@@ -310,7 +343,7 @@ function createMainWindow(resume = true) {
     autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
-      partition: 'persist:easytv',
+      partition: sessionPartition,
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true
@@ -341,7 +374,9 @@ function createMainWindow(resume = true) {
   mainWindow.on('enter-full-screen', notifyFullscreen);
   mainWindow.on('leave-full-screen', notifyFullscreen);
   const startupWindow = mainWindow;
-  startupWindow.loadFile(path.join(__dirname, 'renderer/index.html'));
+  startupWindow.loadFile(path.join(__dirname, 'renderer/index.html'), {
+    query: process.env.EASYMEDIA_DIAGNOSTICS === '1' ? { diagnostics: '1' } : {}
+  });
   const saved = preferences.get().lastStation;
   if (resume && saved && (saved.type === 'tv' ? channels : radios).some(c => c.id === saved.id)) {
     startupWindow.webContents.once('did-finish-load', () => {
@@ -368,7 +403,7 @@ function hideCursor(window) {
       window.__easyTVCursorInstalled = true;
 
       const style = document.createElement('style');
-      style.id = 'easytv-cursor-style';
+      style.id = 'easymedia-cursor-style';
 
       document.documentElement.appendChild(style);
 
@@ -464,7 +499,7 @@ function installMediasetFullscreen(window) {
       window.__easyTVMediasetFullscreen = true;
 
       const style = document.createElement('style');
-      style.id = 'easytv-mediaset-fullscreen';
+      style.id = 'easymedia-mediaset-fullscreen';
 
       style.textContent = \`
         html, body {
@@ -556,7 +591,7 @@ function openRadio(id, preview = false) {
       console.error(e);
     }
   const previous = streamWindow;
-  const win = new BrowserWindow({ fullscreen: true, autoHideMenuBar: true, title: station.name, webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true } });
+  const win = new BrowserWindow({ fullscreen: true, icon: appIcon, autoHideMenuBar: true, title: station.name, webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true } });
   streamWindow = win;
   currentRadioId = id;
   currentChannelId = null;
@@ -614,10 +649,11 @@ function openChannel(channelId, forceWeb = false, preview = false) {
     width: 1280,
     height: 800,
     title: `EasyMedia - ${channel.name}`,
+    icon: appIcon,
     autoHideMenuBar: true,
     fullscreen: true,
     webPreferences: {
-      partition: 'persist:easytv',
+      partition: sessionPartition,
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true
@@ -940,6 +976,7 @@ function openChannel(channelId, forceWeb = false, preview = false) {
 // Optional system tray
 // ------------------------------------------------------------
 function createTray() {
+  if (tray && !tray.isDestroyed()) return;
   const icon = nativeImage.createFromPath(appIcon);
   tray = new Tray(icon);
   tray.setToolTip('EasyMedia');
@@ -947,58 +984,187 @@ function createTray() {
   tray.on('click', showMainFromTray);
 }
 
+function markRecordingSeen(id) {
+  seenRecordings.add(id);
+  fs.writeFileSync(seenFile, JSON.stringify([...seenRecordings]));
+}
+
+function trayAction(action) {
+  return async () => {
+    try {
+      await action();
+    } catch (error) {
+      await dialog.showMessageBox({ type: 'error', message: t('Recording unavailable'), detail: error.message });
+    } finally {
+      updateTrayMenu();
+    }
+  };
+}
+
+const pendingDeletes = new Map();
+const DELETE_DELAY = 7000;
+
+function recordingView() {
+  const state = recorder.list();
+  return {
+    ...state,
+    entries: state.entries.filter(entry => !pendingDeletes.has(entry.id)),
+    pendingDeletes: [...pendingDeletes.values()].map(({ id, title, deadline }) => ({ id, title, deadline }))
+  };
+}
+
+function queueRecordingDelete(id) {
+  const entry = recorder.list().entries.find(e => e.id === id);
+  if (!entry || pendingDeletes.has(id)) return recordingView();
+  const job = { id, title: entry.title, deadline: Date.now() + DELETE_DELAY };
+  job.timer = setTimeout(async () => {
+    try {
+      await recorder.discardRecording(id);
+    } catch (error) {
+      await dialog.showMessageBox({ type: 'error', message: t('Unable to delete recording'), detail: error.message });
+    } finally {
+      pendingDeletes.delete(id);
+      updateTrayMenu();
+    }
+  }, DELETE_DELAY);
+  pendingDeletes.set(id, job);
+  updateTrayMenu();
+  return recordingView();
+}
+
+function undoRecordingDelete(id) {
+  const job = pendingDeletes.get(id);
+  if (job && Date.now() < job.deadline) {
+    clearTimeout(job.timer);
+    pendingDeletes.delete(id);
+  }
+  updateTrayMenu();
+  return recordingView();
+}
+
 function updateTrayMenu() {
   if (!tray) return;
-
-  const { entries, folder } = recorder.list();
-  const active = entries.filter(entry => entry.status === 'recording');
-  const pending = entries.filter(entry => entry.status === 'pending');
-  const fresh = entries.filter(entry =>
-    ['completed', 'partial', 'stopped'].includes(entry.status) &&
-    !seenRecordings.has(entry.id)
-  );
-  const signature = JSON.stringify([active, pending.length, fresh.length, folder, t('Exit')]);
+  const { entries, folder } = recordingView();
+  const model = require('./tray-recordings').summarize(entries, seenRecordings);
+  const label = t('Recordings ({active} ongoing, {completed} completed, {failed} failed)', model);
+  const signature = JSON.stringify([entries, [...seenRecordings], folder, label, t('Exit')]);
   if (signature === traySignature) return;
-  traySignature = signature;
-
-  const items = [
+  tray.setToolTip(`EasyMedia · ${label}`);
+  tray.setContextMenu(Menu.buildFromTemplate([
     { label: t('Open EasyTV'), click: showMainFromTray },
     { type: 'separator' },
-    { label: t('Active recordings: {count}', { count: active.length }), enabled: false },
-    ...active.map(entry => ({
-      label: `${entry.name} · ${entry.title}`,
-      submenu: [{
-        label: t('Stop recording'),
-        enabled: !entry.stopRequested,
-        click: () => {
-          recorder.stopRecording(entry.id);
-          updateTrayMenu();
-        }
-      }]
-    })),
-    { label: t('Pending recordings: {count}', { count: pending.length }), enabled: false },
-    { label: t('New recordings: {count}', { count: fresh.length }), enabled: false },
-    {
-      label: t('Open recording folder'),
-      click: async () => {
-        fs.mkdirSync(folder, { recursive: true });
-        const error = await require('electron').shell.openPath(folder);
-        if (!error) {
-          for (const entry of fresh) seenRecordings.add(entry.id);
-          fs.writeFileSync(seenFile, JSON.stringify([...seenRecordings]));
-          updateTrayMenu();
-        }
-      }
-    },
+    { label, click: trayAction(showRecordingsPopup) },
+    { label: t('Open recording folder'), click: trayAction(async () => {
+      fs.mkdirSync(folder, { recursive: true });
+      const error = await require('electron').shell.openPath(folder);
+      if (error) throw Error(error);
+    }) },
     { type: 'separator' },
     { label: t('Exit'), click: requestQuit }
-  ];
-  tray.setToolTip(active.length ? `EasyMedia · ${t('Active recordings: {count}', { count: active.length })}` : 'EasyMedia');
-  tray.setContextMenu(Menu.buildFromTemplate(items));
+  ]));
+  traySignature = signature;
 }
+
+function showRecordingsPopup() {
+  if (recordingsPopup && !recordingsPopup.isDestroyed()) {
+    recordingsPopup.show();
+    recordingsPopup.focus();
+    return;
+  }
+  const { screen } = require('electron');
+  const area = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
+  const width = Math.min(850, area.width);
+  const height = Math.min(480, area.height, Math.max(130, 100 + recordingView().entries.length * 44));
+  const win = new BrowserWindow({
+    width, height, x: area.x + area.width - width, y: area.y,
+    title: 'EasyMedia', icon: appIcon, show: false, frame: false,
+    alwaysOnTop: true, skipTaskbar: true,
+    webPreferences: {
+      preload: path.join(__dirname, 'recordings-popup-preload.js'),
+      contextIsolation: true, nodeIntegration: false, sandbox: true
+    }
+  });
+  recordingsPopup = win;
+  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  win.webContents.on('will-navigate', event => event.preventDefault());
+  win.once('ready-to-show', () => win.show());
+  win.on('blur', () => {
+    if (!pendingDeletes.size && !popupBusy && !win.isDestroyed()) win.close();
+  });
+  win.on('closed', () => {
+    if (recordingsPopup === win) recordingsPopup = null;
+  });
+  win.webContents.on('before-input-event', (event, input) => {
+    if (input.type === 'keyDown' && input.key === 'Escape') {
+      event.preventDefault();
+      win.close();
+    }
+  });
+  return win.loadFile(path.join(__dirname, 'renderer', 'recordings-popup.html'));
+}
+
+function popupAuthorized(event) {
+  const win = recordingsPopup;
+  if (!win || win.isDestroyed() || event.sender !== win.webContents ||
+      event.senderFrame !== win.webContents.mainFrame) throw Error('Unauthorized');
+}
+
+ipcMain.handle('tray-popup-list', event => {
+  popupAuthorized(event);
+  const view = recordingView();
+  const model = require('./tray-recordings').summarize(view.entries, seenRecordings);
+  const locale = resolveLanguage(previewLanguage || preferences.get().language, systemLanguages());
+  const dateFormat = new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : locale, { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  return {
+    theme: preferences.get().theme,
+    pendingDeletes: view.pendingDeletes, undo: t('Undo deletion'), deleted: t('Recording queued for deletion'),
+    title: t('Recordings ({active} ongoing, {completed} completed, {failed} failed)', model),
+    fresh: t('New recordings: {count}', { count: model.fresh }),
+    empty: t('No recordings'), close: t('Close'),
+    entries: model.entries.map(entry => ({
+      id: entry.id, status: entry.status, name: entry.name, title: entry.title,
+      date: dateFormat.format(entry.start), httpStatus: entry.httpStatus,
+      errorLabel: entry.httpStatus === '403' || entry.httpStatus === '401' ? t('Error: unauthorized') : entry.httpStatus ? `HTTP ${entry.httpStatus}` : '',
+      detail: t(entry.statusKey) + (entry.httpStatus ? ' · HTTP ' + entry.httpStatus : ''),
+      fresh: entry.fresh, newLabel: t('New'),
+      actions: [
+        ...(entry.status === 'recording' ? [{ key: 'stop', label: t('Stop recording'), enabled: !entry.stopRequested }] :
+          ['completed', 'partial', 'stopped'].includes(entry.status) ? [{ key: 'play', label: t('Play recording'), enabled: entry.playable }] : []),
+        ...(entry.fresh ? [{ key: 'seen', label: t('Mark as seen'), enabled: true }] : []),
+        { key: 'delete', label: entry.status === 'pending' ? t('Cancel recording') : t('Delete'), enabled: true }
+      ]
+    }))
+  };
+});
+
+ipcMain.handle('tray-popup-action', async (event, id, action) => {
+  popupAuthorized(event);
+  if (action === 'close') { recordingsPopup.close(); return; }
+  if (action === 'undo') return undoRecordingDelete(id);
+  if (popupBusy) return;
+  const entry = recorder.list().entries.find(e => e.id === id);
+  if (!entry) return;
+  popupBusy = true;
+  try {
+    if (action === 'play' && entry.playable) {
+      await playRecording(id);
+      if (recordingsPopup && !recordingsPopup.isDestroyed()) recordingsPopup.close();
+    } else if (action === 'stop' && entry.status === 'recording') {
+      await recorder.stopAndWait(id);
+    } else if (action === 'delete') {
+      queueRecordingDelete(id);
+    } else if (action === 'seen') {
+      markRecordingSeen(id);
+    }
+  } finally {
+    popupBusy = false;
+    updateTrayMenu();
+  }
+});
 
 function showMainFromTray() {
   if (mainWindow && !mainWindow.isDestroyed()) {
+    if (mainWindow.isMinimized()) mainWindow.restore();
     mainWindow.show();
     mainWindow.focus();
   } else {
@@ -1014,21 +1180,30 @@ function requestPowerOff() {
   }
 }
 
+let quitConfirmationOpen = false;
+
 async function requestQuit() {
-  if (quitting) return;
-  const entries = recorder.list().entries;
-  if (entries.some(entry => ['pending', 'recording'].includes(entry.status))) {
-    const result = await dialog.showMessageBox({
-      type: 'warning',
-      message: t('Exit with recordings'),
-      buttons: [t('Cancel'), t('Exit')],
-      defaultId: 0,
-      cancelId: 0
-    });
-    if (result.response !== 1) return;
+  if (quitting || quitConfirmationOpen) return;
+  quitConfirmationOpen = true;
+  try {
+    const { entries, rules } = recorder.list();
+    const hasRecordings = entries.some(entry => ['pending', 'recording'].includes(entry.status)) ||
+      rules.some(rule => rule.until == null || rule.until >= Date.now());
+    if (hasRecordings) {
+      const result = await dialog.showMessageBox({
+        type: 'warning',
+        message: t('Exit with recordings'),
+        buttons: [t('Cancel'), t('Exit')],
+        defaultId: 0,
+        cancelId: 0
+      });
+      if (result.response !== 1) return;
+    }
+    quitting = true;
+    app.quit();
+  } finally {
+    quitConfirmationOpen = false;
   }
-  quitting = true;
-  app.quit();
 }
 // ------------------------------------------------------------
 // IPC
@@ -1037,7 +1212,7 @@ let directTV = null;
 
 function openDirectTV(channel, mode) {
   const previous = streamWindow;
-  const win = new BrowserWindow({ fullscreen: true, autoHideMenuBar: true, title: channel.name,
+  const win = new BrowserWindow({ fullscreen: true, icon: appIcon, autoHideMenuBar: true, title: channel.name,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true } });
   streamWindow = win;
   currentRadioId = null;
@@ -1151,7 +1326,7 @@ function scheduleAuthorized(event) {
 
 ipcMain.handle('recording-list', event => {
   scheduleAuthorized(event);
-  return recorder.list();
+  return recordingView();
 });
 
 ipcMain.handle('recording-folder', async event => {
@@ -1170,7 +1345,9 @@ ipcMain.handle('recording-open-folder', async event => {
   return require('electron').shell.openPath(folder);
 });
 
-ipcMain.handle('recording-add', (event, channelId, start, recurrence) => {
+const checkRecordingStream = require('./stream-diagnostics').createProbeCache();
+
+ipcMain.handle('recording-add', async (event, channelId, start, recurrence) => {
   scheduleAuthorized(event);
   const channel = channels.find(c => c.id === channelId);
   const row = epg.schedule(channels).rows.find(r => r.id === channelId);
@@ -1183,11 +1360,16 @@ ipcMain.handle('recording-add', (event, channelId, start, recurrence) => {
     start,
     stop: programme.stop
   };
+  // Never block a recording on a preliminary network result.
+  let result;
   if (recurrence) {
     recorder.addRule(entry, recurrence.from, recurrence.until);
-    return recorder.syncRules(epg.schedule(channels).rows);
+    result = recorder.syncRules(epg.schedule(channels).rows);
+  } else {
+    result = recorder.add(entry);
   }
-  return recorder.add(entry);
+  const check = await checkRecordingStream(channel);
+  return { ...result, streamWarning: check.status === 'available' ? null : check.status };
 });
 
 ipcMain.handle('recording-rule-remove', (event, id) => {
@@ -1202,31 +1384,21 @@ ipcMain.handle('recording-cancel', (event, id) => {
 
 ipcMain.handle('recording-stop', (event, id) => {
   scheduleAuthorized(event);
-  return recorder.stopRecording(id);
+  return recorder.stopAndWait(id);
 });
 
-ipcMain.handle('recording-delete', async (event, id) => {
+ipcMain.handle('recording-delete', (event, id) => {
   scheduleAuthorized(event);
-  const entry = recorder.list().entries.find(e => e.id === id);
-  if (!entry || ['pending', 'recording'].includes(entry.status)) {
-    throw Error('Recording unavailable');
-  }
-
-  const answer = await dialog.showMessageBox(mainWindow, {
-    type: 'warning',
-    message: t('Delete recording and video file?'),
-    detail: entry.title,
-    buttons: [t('Cancel'), t('Delete')],
-    defaultId: 0,
-    cancelId: 0
-  });
-
-  return answer.response === 1 ? recorder.deleteRecording(id) : recorder.list();
+  return queueRecordingDelete(id);
 });
 
-ipcMain.handle('recording-play', async (event, id) => {
+ipcMain.handle('recording-undo-delete', (event, id) => {
   scheduleAuthorized(event);
-  const entry = recorder.list().entries.find(e => e.id === id && ['completed', 'partial', 'stopped'].includes(e.status));
+  return undoRecordingDelete(id);
+});
+
+async function playRecording(id) {
+  const entry = recorder.list().entries.find(e => e.id === id && e.playable);
   if (!entry?.file || !fs.existsSync(entry.file)) throw Error('Recording unavailable');
   let filename = entry.file;
   if (path.extname(filename).toLowerCase() === '.ts') {
@@ -1235,7 +1407,7 @@ ipcMain.handle('recording-play', async (event, id) => {
       const temporary = output + '.partial';
       try {
         await require('node:util').promisify(require('node:child_process').execFile)(
-          'ffmpeg', ['-nostdin', '-y', '-i', filename, '-map', '0:v:0',
+          mediaTool('ffmpeg'), ['-nostdin', '-y', '-i', filename, '-map', '0:v:0',
             '-map', '0:a:0?', '-c', 'copy', '-movflags', '+faststart',
             '-f', 'mp4', temporary], { windowsHide: true }
         );
@@ -1251,6 +1423,7 @@ ipcMain.handle('recording-play', async (event, id) => {
     width: 1100,
     height: 700,
     title: entry.title,
+    icon: appIcon,
     autoHideMenuBar: true,
     webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true }
   });
@@ -1265,7 +1438,14 @@ ipcMain.handle('recording-play', async (event, id) => {
   await player.loadFile(path.join(__dirname, 'renderer', 'recording-player.html'), {
     query: { file: require('node:url').pathToFileURL(filename).href }
   });
+  markRecordingSeen(id);
+  updateTrayMenu();
   return '';
+}
+
+ipcMain.handle('recording-play', async (event, id) => {
+  scheduleAuthorized(event);
+  return playRecording(id);
 });
 
 ipcMain.handle('schedule-list', event => {
@@ -1344,7 +1524,15 @@ ipcMain.handle('epg-now-next', (event, id) => {
   return epg.programmes(channels.find(c => c.id === id));
 });
 ipcMain.handle('get-preferences', () => preferences.get());
-ipcMain.handle('save-preferences', (_event, data) => preferences.update(data));
+ipcMain.handle('save-preferences', (_event, data) => {
+  const result = preferences.update(data);
+  for (const win of BrowserWindow.getAllWindows()) {
+    if (!win.isDestroyed() && /^file:.*\/renderer\/(radio|tv)\.html(?:[?#].*)?$/.test(win.webContents.getURL())) {
+      win.webContents.send('appearance-changed', result.theme);
+    }
+  }
+  return result;
+});
 const configTransfer = require('./config-transfer');
 
 ipcMain.handle('export-configuration', event => {
@@ -1352,7 +1540,7 @@ ipcMain.handle('export-configuration', event => {
   if (!settingsScreenOpen) throw Error('Settings must be open');
   const file = dialog.showSaveDialogSync(mainWindow, {
     title: t('Export configuration'),
-    defaultPath: path.join(app.getPath('documents'), `EasyTV-config-${new Date().toISOString().slice(0, 10)}.json`),
+    defaultPath: path.join(app.getPath('documents'), `EasyMedia-config-${new Date().toISOString().slice(0, 10)}.json`),
     filters: [{ name: 'JSON', extensions: ['json'] }]
   });
   if (!file) return false;
@@ -1432,12 +1620,14 @@ app.whenReady().then(async () => {
     console.error('Widevine components error:', error, '- status:', components.status());
   }
   // Block unwanted screen-sharing requests.
-  const ses = session.fromPartition('persist:easytv');
+  const ses = session.fromPartition(sessionPartition);
   ses.setDisplayMediaRequestHandler((request, callback) => {
     console.warn('EasyTV: screen-sharing request blocked:', request.securityOrigin);
     callback({});
   });
   createMainWindow();
+  startupComplete = true;
+  if (reopenRequested) showMainFromTray();
   void epg.start();
   scheduler.due();
   let lastRuleRefresh = null;
@@ -1479,6 +1669,12 @@ app.on('before-quit', event => {
   if (quitting === 'stopping') return;
   quitting = 'stopping';
   clearInterval(scheduleTimer);
+  for (const [id, job] of pendingDeletes) {
+    if (Date.now() < job.deadline) {
+      clearTimeout(job.timer);
+      pendingDeletes.delete(id);
+    }
+  }
   epg.stop();
   void recorder.stop().finally(() => {
     shutdownComplete = true;
@@ -1523,6 +1719,36 @@ ipcMain.handle('search-tvs', (e, q) => {
 ipcMain.handle('import-tv', (e, key) => {
   tvAuthorized(e);
   return tvCatalogue.importChannel(key);
+});
+let diagnosticBusy = false;
+ipcMain.handle('diagnose-stream', async (e, id, input) => {
+  tvAuthorized(e);
+  epgAuthorized(e);
+  let channel = channels.find(c => c.id === id && !c.service);
+  if (input) {
+    const urls = [input.directUrl, ...(Array.isArray(input.alternativeUrls) ? input.alternativeUrls : [])].filter(Boolean);
+    if (!urls.length || urls.length > 6) throw Error('Invalid alternative URLs');
+    for (const value of urls) {
+      if (typeof value !== 'string' || value.length > 8192) throw Error('Invalid URL');
+      const u = new URL(value);
+      if (!['http:', 'https:'].includes(u.protocol) || u.username || u.password) throw Error('Invalid URL');
+    }
+    channel = { directUrl: urls[0], alternativeUrls: urls.slice(1) };
+  }
+  if (!channel || diagnosticBusy) throw Error('Stream check failed');
+  const { streamURLs, probeStream } = require('./stream-diagnostics');
+  diagnosticBusy = true;
+  try {
+    const results = [];
+    for (const url of streamURLs(channel)) results.push(await probeStream(url));
+    return results;
+  } finally {
+    diagnosticBusy = false;
+  }
+});
+ipcMain.handle('reset-tv-stream', (e, id) => {
+  tvAuthorized(e);
+  return tvCatalogue.resetStream(id);
 });
 ipcMain.handle('save-tv', (e, input, id) => {
   tvAuthorized(e);

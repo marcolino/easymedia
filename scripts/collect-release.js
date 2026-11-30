@@ -8,7 +8,7 @@ fs.mkdirSync('release-assets', { recursive: true });
 for (const ext of extensions[platform]) {
   const matches = fs.readdirSync('dist', { withFileTypes: true }).filter(f => f.isFile() && f.name.endsWith(ext));
   if (matches.length !== 1) throw new Error(`Expected one ${ext} package, found ${matches.length}`);
-  const destination = path.join('release-assets', `EasyTV-${version}-${platform}-${arch}${ext}`);
+  const destination = path.join('release-assets', `EasyMedia-${version}-${platform}-${arch}${ext}`);
   fs.copyFileSync(path.join('dist', matches[0].name), destination);
   console.log(destination);
 }

@@ -1,8 +1,8 @@
-# EasyTV 1.1.0
+# EasyMedia 1.1.0
 
-EasyTV is a desktop launcher for live television, internet radio and subscription streaming services. Its fullscreen Home is designed for use on a television with a mouse, keyboard or keyboard-emulating remote control.
+EasyMedia is a desktop launcher for live television, internet radio and subscription streaming services. Its fullscreen Home is designed for use on a television with a mouse, keyboard or keyboard-emulating remote control.
 
-![EasyTV screenshot](screenshots/easytv-v2.png)
+![EasyMedia screenshot](screenshots/easytv-v2.png)
 
 ## Installation
 
@@ -15,12 +15,12 @@ EasyTV is a desktop launcher for live television, internet radio and subscriptio
 On Linux, install the downloaded package (adjust the filename as needed):
 
 ```bash
-sudo apt install ./EasyTV-1.1.0-linux-x64.deb
+sudo apt install ./EasyMedia-1.1.0-linux-x64.deb
 ```
 
-Download packages from [GitHub Releases](https://github.com/marcolino/easytv/releases). On Windows, run the installer. On macOS, experimental builds are unsigned and not notarized. See [BUILD.md](BUILD.md) for development and packaging instructions.
+Download packages from [GitHub Releases](https://github.com/marcolino/easymedia/releases). On Windows, run the installer. On macOS, experimental builds are unsigned and not notarized. See [BUILD.md](BUILD.md) for development and packaging instructions.
 
-## Using EasyTV
+## Using EasyMedia
 
 Home displays favorites in configurable groups, with logos and optional numeric shortcuts. The last selected station can be restored on startup. Select a tile or enter its number to open a separate fullscreen playback window. The gear button opens Settings. OFF exits the application; operating-system shutdown is the responsibility of the kiosk environment.
 
@@ -36,10 +36,10 @@ Home displays favorites in configurable groups, with logos and optional numeric 
 | PageUp / PageDown | Previous/next navigation (TV numeric order or radio favorites; PageUp advances) |
 | Space | Play/pause in the radio player |
 | F2 | Open Settings |
-| F10 | Exit EasyTV; inside interactive web services, return to Home instead |
+| F10 | Exit EasyMedia; inside interactive web services, return to Home instead |
 | F11 | Toggle Home fullscreen |
 
-Numeric entry is confirmed after 1.5 seconds of inactivity, on Enter, or after four digits. TV, radio and services share optional unique numbers from 0 to 9999. Interactive web services receive normal typing, including digits, Backspace and Enter; press F10 to return to Home and press it again to exit EasyTV. Settings text fields are not channel-selection inputs.
+Numeric entry is confirmed after 1.5 seconds of inactivity, on Enter, or after four digits. TV, radio and services share optional unique numbers from 0 to 9999. Interactive web services receive normal typing, including digits, Backspace and Enter; press F10 to return to Home and press it again to exit EasyMedia. Settings text fields are not channel-selection inputs.
 
 A programmable USB infrared receiver can emit these keyboard commands. Raw infrared integration and physical receiver compatibility are not verified.
 
@@ -104,24 +104,24 @@ Only applicable modes are available for each channel. Radio supports ordinary au
 
 ## Streaming services and DRM
 
-Netflix, Prime Video, Disney+, Apple TV, DAZN, NOW, Paramount+ and YouTube open their official websites. Sign in using the website itself; EasyTV does not collect account passwords. Browser sessions persist in the active profile. A valid subscription may be required. EasyTV uses Castlabs Electron with Widevine support and does not bypass authentication, DRM or regional restrictions.
+Netflix, Prime Video, Disney+, Apple TV, DAZN, NOW, Paramount+ and YouTube open their official websites. Sign in using the website itself; EasyMedia does not collect account passwords. Browser sessions persist in the active profile. A valid subscription may be required. EasyMedia uses Castlabs Electron with Widevine support and does not bypass authentication, DRM or regional restrictions.
 
 Netflix login and playback have been confirmed in the Linux development environment. Other services require individual testing. Rai 4 works via its official RaiPlay page; Rai Storia can play fullscreen after a manual Play click, but automatic startup has not been confirmed fixed. Tested alternative Mediapolis URLs returned access errors. Do not assume that every catalogue stream or logo works on every platform.
 
 ## Profiles, backup and reset
 
-On Linux, development launches use `~/.config/easytv-dev/` and installed builds use `~/.config/easytv/`. Each has independent settings, catalogues, logo cache and browser sessions. Ordinary updates preserve saved preferences, although new factory entries may be merged into existing catalogues.
+On Linux, development launches use `~/.config/easymedia-dev/` and installed builds use `~/.config/easymedia/`. Each has independent settings, catalogues, logo cache and browser sessions. Ordinary updates preserve saved preferences, although new factory entries may be merged into existing catalogues.
 
 The Configuration section in Settings provides export, import and factory reset.
 
 Export saves the committed preferences and custom catalogue entries in a versioned JSON file. It includes numbers, favorites, groups, playback modes, language, last station and logo URLs. It excludes browser cookies, authentication sessions, DRM data, caches and build information. Custom URLs may contain private tokens; keep exports private.
 
-Import replaces the saved configuration rather than merging it. EasyTV validates the file, asks for confirmation, backs up the current settings and catalogues in `import-backup-*`, and restarts. Failed writes are rolled back. Canceling leaves the active configuration unchanged. Browser sessions remain local to the original profile; exporting does not transfer logins between computers.
+Import replaces the saved configuration rather than merging it. EasyMedia validates the file, asks for confirmation, backs up the current settings and catalogues in `import-backup-*`, and restarts. Failed writes are rolled back. Canceling leaves the active configuration unchanged. Browser sessions remain local to the original profile; exporting does not transfer logins between computers.
 
-Restore default configuration (at the bottom of Settings) asks for confirmation, backs up the active profile JSON files into `reset-backup-*`, and restarts EasyTV. It resets favorites, groups, custom entries, playback preferences, language and last station. Browser cookies and DRM data are retained. To restore a backup, close EasyTV and copy its saved JSON files back into the active profile. The other profile is not affected.
+Restore default configuration (at the bottom of Settings) asks for confirmation, backs up the active profile JSON files into `reset-backup-*`, and restarts EasyMedia. It resets favorites, groups, custom entries, playback preferences, language and last station. Browser cookies and DRM data are retained. To restore a backup, close EasyMedia and copy its saved JSON files back into the active profile. The other profile is not affected.
 
 The optional system tray is disabled by default. To enable it for a development launch, use `EASYTV_TRAY=1 npm start`. Closing windows may then leave the application running; OFF/F10 on Home explicitly quits.
 
 ## Development and support
 
-See [BUILD.md](BUILD.md) and [CHANGELOG.md](CHANGELOG.md). Repository: https://github.com/marcolino/easytv
+See [BUILD.md](BUILD.md) and [CHANGELOG.md](CHANGELOG.md). Repository: https://github.com/marcolino/easymedia

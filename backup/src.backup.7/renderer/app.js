@@ -237,7 +237,7 @@ function renderCatalogue(type, catalogue) {
       handle.dataset.stationId = station.id;
       handle.title = t('Reorder favorites (Alt+Up/Down)'); handle.setAttribute('aria-label', handle.title + ': ' + station.name);
       handle.draggable = true;
-      const mime = 'application/x-easytv-' + type;
+      const mime = 'application/x-easymedia-' + type;
       const clearMarks = () => holder.querySelectorAll('.drop-before, .drop-after').forEach(el => el.classList.remove('drop-before', 'drop-after'));
       const after = e => { const r = item.getBoundingClientRect(); return e.clientX >= r.left + r.width / 2; };
       handle.addEventListener('dragstart', e => {

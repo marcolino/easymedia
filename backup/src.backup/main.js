@@ -5,7 +5,7 @@ const channels = require('./channels');
 let mainWindow = null;
 let streamWindow = null;
 let tray = null;
-const appIcon = path.join(__dirname, '../assets/logos/easytv.png');
+const appIcon = path.join(__dirname, '../assets/logos/easymedia.png');
 
 app.commandLine.appendSwitch(
   'autoplay-policy',
@@ -23,7 +23,7 @@ function createMainWindow() {
     autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
-      partition: 'persist:easytv',
+      partition: 'persist:easymedia',
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true
@@ -44,7 +44,7 @@ function hideCursor(window) {
       window.__easyTVCursorInstalled = true;
 
       const style = document.createElement('style');
-      style.id = 'easytv-cursor-style';
+      style.id = 'easymedia-cursor-style';
 
       document.documentElement.appendChild(style);
 
@@ -103,7 +103,7 @@ function openChannel(channelId) {
     autoHideMenuBar: true,
     fullscreen: true,
     webPreferences: {
-      partition: 'persist:easytv',
+      partition: 'persist:easymedia',
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true
@@ -476,7 +476,7 @@ app.whenReady().then(async () => {
   }
 
   // Block unwanted screen-sharing requests.
-  const ses = session.fromPartition('persist:easytv');
+  const ses = session.fromPartition('persist:easymedia');
   ses.setDisplayMediaRequestHandler((request, callback) => {
     console.warn(
       'EasyTV: screen-sharing request blocked:',

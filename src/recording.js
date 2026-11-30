@@ -1,4 +1,6 @@
 'use strict';
+const { mediaTool } = require('./media-tools');
+
 
 const fs = require('node:fs');
 const path = require('node:path');
@@ -25,7 +27,7 @@ function localStamp(value) {
 function createRecorder(profile, defaultFolder, resolveChannel, options = {}) {
   const now = options.now || Date.now;
   const launch = options.spawn || spawn;
-  const available = options.available || (() => spawnSync('ffmpeg', ['-version'], { timeout: 5000, windowsHide: true }).status === 0);
+  const available = options.available || (() => spawnSync(mediaTool('ffmpeg'), ['-version'], { timeout: 5000, windowsHide: true }).status === 0);
   const file = path.join(profile, 'recordings.json');
   let state = { folder: defaultFolder, entries: [], rules: [] };
   if (fs.existsSync(file)) {
@@ -34,7 +36,7 @@ function createRecorder(profile, defaultFolder, resolveChannel, options = {}) {
   state.rules ??= [];
   const active = new Map();
   const probe = options.probe || (filename => {
-    const result = spawnSync('ffprobe', [
+    const result = spawnSync(mediaTool('ffprobe'), [
       '-v', 'error', '-show_entries', 'format=duration:stream=codec_type',
       '-of', 'json', filename
     ], { timeout: 15000, windowsHide: true, encoding: 'utf8' });
@@ -61,8 +63,66 @@ function createRecorder(profile, defaultFolder, resolveChannel, options = {}) {
     fs.renameSync(file + '.tmp', file);
   }
 
+  function recoverLegacyPaths() {
+    if (path.basename(defaultFolder) !== 'EasyMedia') return;
+    const legacyFolder = path.join(path.dirname(defaultFolder), 'EasyTV');
+    let changed = false;
+
+    for (const entry of state.entries) {
+      if (!entry.file || fs.existsSync(entry.file)) continue;
+      const candidates = [entry.file];
+      if (path.dirname(entry.file) === legacyFolder) {
+        candidates.push(path.join(defaultFolder, path.basename(entry.file)));
+      }
+      if (path.extname(entry.file).toLowerCase() === '.ts') {
+        candidates.push(...candidates.map(filename => filename + '.mp4'));
+      }
+      const candidate = candidates.find(filename => {
+        try {
+          const stat = fs.statSync(filename);
+          return stat.isFile() && stat.size > 0;
+        } catch {
+          return false;
+        }
+      });
+      if (!candidate) continue;
+      entry.file = candidate;
+      changed = true;
+    }
+
+    if (state.folder === legacyFolder && !fs.existsSync(legacyFolder)) {
+      try {
+        if (fs.statSync(defaultFolder).isDirectory()) {
+          state.folder = defaultFolder;
+          changed = true;
+        }
+      } catch {}
+    }
+
+    if (changed) save();
+  }
+
+  function isPlayable(entry) {
+    if (!['completed', 'partial', 'stopped'].includes(entry.status) || !entry.file) {
+      return false;
+    }
+    try {
+      const info = fs.statSync(entry.file);
+      return info.isFile() && info.size > 0;
+    } catch {
+      return false;
+    }
+  }
+
   function list() {
-    return { folder: state.folder, entries: state.entries.filter(e => e.status !== 'deleted').map(e => ({ ...e })), rules: state.rules.map(r => ({ ...r })) };
+    return {
+      folder: state.folder,
+      entries: state.entries.filter(e => e.status !== 'deleted').map(e => ({
+        ...e,
+        playable: isPlayable(e)
+      })),
+      rules: state.rules.map(r => ({ ...r }))
+    };
   }
 
   function setFolder(folder) {
@@ -145,12 +205,13 @@ function createRecorder(profile, defaultFolder, resolveChannel, options = {}) {
     save();
   }
 
-  function start(entry) {
+  function start(entry, urlIndex = 0) {
     const channel = resolveChannel(entry.channelId);
     if (!channel?.directUrl || channel.service || !/^https?:\/\//i.test(channel.directUrl)) {
       finish(entry, 'failed');
       return;
     }
+    const urls = require('./stream-diagnostics').streamURLs(channel);
     try {
       fs.mkdirSync(state.folder, { recursive: true });
       const name = `${entry.name} - ${entry.title}`.replace(/[^\p{L}\p{N} ._-]/gu, '_').slice(0, 100);
@@ -163,9 +224,9 @@ function createRecorder(profile, defaultFolder, resolveChannel, options = {}) {
       entry.startedAt = now();
       entry.status = 'recording';
       save();
-      const child = launch('ffmpeg', [
+      const child = launch(mediaTool('ffmpeg'), [
         '-hide_banner', '-loglevel', 'error', '-n',
-        '-rw_timeout', '15000000', '-i', channel.directUrl,
+        '-rw_timeout', '15000000', '-i', urls[urlIndex],
         '-t', String(Math.max(1, Math.ceil((recordingStop(entry) - now()) / 1000))),
         '-map', '0:v:0?', '-map', '0:a:0?',
         '-c', 'copy', '-bsf:a', 'aac_adtstoasc',
@@ -189,6 +250,13 @@ function createRecorder(profile, defaultFolder, resolveChannel, options = {}) {
       child.once('close', () => {
         if (!active.has(entry.id)) return;
         const result = classify(entry);
+        if (result === 'failed' && !entry.stopRequested && !fs.existsSync(entry.file) &&
+            /Error opening input/i.test(diagnostic) &&
+            urlIndex + 1 < urls.length && now() < recordingStop(entry)) {
+          active.delete(entry.id);
+          start(entry, urlIndex + 1);
+          return;
+        }
         const status = entry.stopRequested && result !== 'failed' ? 'stopped' : result;
         entry.finishedAt = now();
         if (status === 'failed' || status === 'partial') {
@@ -251,6 +319,56 @@ function createRecorder(profile, defaultFolder, resolveChannel, options = {}) {
     return list();
   }
 
+  async function stopAndWait(id) {
+    const child = active.get(id);
+    if (!child) return list();
+    await new Promise((resolve, reject) => {
+      const graceful = setTimeout(() => child.kill('SIGINT'), 5000);
+      const forced = setTimeout(() => child.kill('SIGKILL'), 12000);
+      const deadline = setTimeout(() => {
+        cleanup();
+        reject(Error('Recording did not stop'));
+      }, 15000);
+      function cleanup() {
+        clearTimeout(graceful);
+        clearTimeout(forced);
+        clearTimeout(deadline);
+        child.removeListener('close', done);
+      }
+      function done() {
+        cleanup();
+        resolve();
+      }
+      child.once('close', done);
+      stopRecording(id);
+    });
+    return list();
+  }
+
+  async function discardRecording(id) {
+    const entry = state.entries.find(e => e.id === id);
+    if (!entry || entry.status === 'deleted') return list();
+    if (entry.status === 'pending') cancel(id);
+    const child = active.get(id);
+    if (child) {
+      await new Promise((resolve, reject) => {
+        const timer = setTimeout(() => child.kill(), 5000);
+        const deadline = setTimeout(() => {
+          child.removeListener('close', done);
+          reject(Error('Recording did not stop'));
+        }, 15000);
+        function done() {
+          clearTimeout(timer);
+          clearTimeout(deadline);
+          resolve();
+        }
+        child.once('close', done);
+        stopRecording(id);
+      });
+    }
+    return deleteRecording(id);
+  }
+
   async function stop() {
     const jobs = [...active].map(([id, child]) => new Promise(resolve => {
       let timer;
@@ -268,6 +386,8 @@ function createRecorder(profile, defaultFolder, resolveChannel, options = {}) {
     await Promise.all(jobs);
   }
 
+  recoverLegacyPaths();
+
   for (const entry of state.entries) {
     if (entry.status === 'recording' || (entry.status === 'failed' && entry.file && fs.existsSync(entry.file))) {
       const result = classify(entry);
@@ -275,7 +395,7 @@ function createRecorder(profile, defaultFolder, resolveChannel, options = {}) {
       save();
     }
   }
-  return { list, setFolder, add, addRule, syncRules, removeRule, tick, cancel, deleteRecording, stopRecording, stop };
+  return { list, setFolder, add, addRule, syncRules, removeRule, tick, cancel, deleteRecording, discardRecording, stopRecording, stopAndWait, stop };
 }
 
 module.exports = { createRecorder };

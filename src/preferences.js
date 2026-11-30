@@ -8,6 +8,7 @@ function createPreferences(app, tvs, radios) {
   const radioIds = { has: id => radios.some(x => x.id === id) };
   const defaults = {
     language: 'auto',
+    theme: 'system',
     tvPlayback: {},
     lastStation: null,
     favorites: { tv: tvs.filter(x => !x.source && x.favorite !== false).map(x => x.id), radio: radios.filter(x => x.favorite === true).map(x => x.id) },
@@ -25,6 +26,7 @@ function createPreferences(app, tvs, radios) {
     const raw = JSON.parse(fs.readFileSync(file, 'utf8'));
     // Accept previously saved lastChannelId from earlier prototypes.
     data.language = raw.language;
+    data.theme = raw.theme;
     data.tvPlayback = raw.tvPlayback;
     const last = raw.lastStation ?? (raw.lastChannelId ? { type: 'tv', id: raw.lastChannelId } : null);
     if (last && last.type === 'tv' && tvIds.has(last.id))
@@ -121,7 +123,7 @@ function createPreferences(app, tvs, radios) {
         (mode === 'auto' && station.url && station.directUrl))
         tvPlayback[station.id] = mode;
     }
-    return { tvPlayback, language: ['auto', 'en', 'it', 'fr', 'de'].includes(value.language) ? value.language : 'auto', lastStation: validLast, favorites, groups, knownTvIds: tvs.map(x => x.id) };
+    return { tvPlayback, theme: ['dark', 'light', 'system'].includes(value.theme) ? value.theme : 'system', language: ['auto', 'en', 'it', 'fr', 'de'].includes(value.language) ? value.language : 'auto', lastStation: validLast, favorites, groups, knownTvIds: tvs.map(x => x.id) };
   }
 
   function write(next) {

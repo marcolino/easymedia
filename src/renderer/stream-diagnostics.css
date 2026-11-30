@@ -1,0 +1,20 @@
+.stream-diagnostic-dialog {
+  width: min(560px, 85vw);
+  max-height: 80vh;
+  overflow: auto;
+  padding: 24px;
+  border: 1px solid #aab5c4;
+  border-radius: 8px;
+  background: #e8ecf1;
+  color: #202b3b;
+}
+.stream-diagnostic-dialog::backdrop { background: rgba(0, 0, 0, .45); }
+.stream-diagnostic-dialog h2 { margin: 0 0 18px; color: #315da5; }
+.stream-diagnostic-results { margin-bottom: 20px; }
+.stream-diagnostic-result + .stream-diagnostic-result { border-top: 1px solid #aab5c4; padding-top: 12px; }
+.stream-diagnostic-result p { margin: 8px 0 14px; }
+.diagnostic-success { color: #17683a; }
+.diagnostic-error { color: #b42318; }
+
+.stream-diagnostic-dialog { color-scheme: light; }
+.stream-diagnostic-dialog button { background: #d5dce5; color: #202b3b; border: 1px solid #aab5c4; }
