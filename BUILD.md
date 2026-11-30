@@ -77,26 +77,26 @@ The **Build macOS** workflow builds Intel and Apple Silicon packages. The **Buil
 
 Manual runs upload artifacts for 14 days. A pushed version tag matching `package.json` triggers the same builds and creates a draft GitHub Release with SHA-256 checksums after all jobs succeed. The draft must be reviewed and published manually. The four-platform manual workflow has succeeded; tag-triggered draft creation still needs verification for the first release.
 
-### Release 1.1.0
+### Release 1.2.0
 
 From a clean checkout with the release documentation installed:
 
 ```bash
-npm version 1.1.0 --no-git-tag-version
+npm version 1.2.0 --no-git-tag-version
 npm run check
 git add package.json package-lock.json README.md BUILD.md CHANGELOG.md
-git commit -m "Prepare EasyMedia 1.1.0"
+git commit -m "Prepare EasyMedia 1.2.0"
 git push origin main
 ```
 
 Ensure all preceding source changes are committed and pushed before tagging. Review the diff, run the manual build if desired, then:
 
 ```bash
-git tag -a v1.1.0 -m "EasyMedia 1.1.0"
-git push origin v1.1.0
+git tag -a v1.2.0 -m "EasyMedia 1.2.0"
+git push origin v1.2.0
 ```
 
-Review the resulting draft at https://github.com/marcolino/easymedia/releases. Verify all seven installers and `SHA256SUMS.txt`, and replace generated notes with the 1.1.0 section of CHANGELOG.md if desired. Do not publish until the desired runtime checks are complete; label macOS builds experimental. Download the assets and run `sha256sum -c SHA256SUMS.txt` on Linux.
+Review the resulting draft at https://github.com/marcolino/easymedia/releases. Verify all seven installers and `SHA256SUMS.txt`, and replace generated notes with the 1.2.0 section of CHANGELOG.md if desired. Do not publish until the desired runtime checks are complete; label macOS builds experimental. Download the assets and run `sha256sum -c SHA256SUMS.txt` on Linux.
 
 ### macOS and DRM
 
@@ -117,7 +117,7 @@ Development uses `easymedia-dev` and packaged builds use `easymedia` under the O
 - Netflix login, playback and ordinary typing; F10 returns to Home from interactive services.
 - Install and run on each target OS; verify icons, fonts, audio, DRM and fullscreen. Physical macOS and IR hardware tests remain pending.
 
-Rai Storia may require a manual Play click in its official player. Stream URLs and third-party sites can change independently of EasyMedia. Do not mark untested platforms or services as verified.
+Rai Storia, Rai Yoyo and Rai Gulp returned errors in H7 testing. Stream URLs and third-party sites can change independently of EasyMedia. Do not mark untested platforms or services as verified.
 
 ## Bundled FFmpeg and FFprobe (1.2-G)
 

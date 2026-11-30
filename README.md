@@ -1,4 +1,4 @@
-# EasyMedia 1.1.0
+# EasyMedia 1.2.0
 
 EasyMedia is a desktop launcher for live television, internet radio and subscription streaming services. Its fullscreen Home is designed for use on a television with a mouse, keyboard or keyboard-emulating remote control.
 
@@ -8,14 +8,14 @@ EasyMedia is a desktop launcher for live television, internet radio and subscrip
 
 | Platform | Package | Status |
 |---|---|---|
-| Linux x64 | Debian `.deb` / AppImage | Debian tested; AppImage packaging verified |
-| Windows x64 | NSIS `.exe` | Earlier builds tested |
+| Linux x64 | Debian `.deb` / AppImage | Ubuntu development tested; 1.2.0 installers pending verification |
+| Windows x64 | NSIS `.exe` | Earlier builds tested; 1.2.0 unverified |
 | macOS ARM64 and Intel x64 | `.dmg` / `.zip` | Experimental; packaging verified, runtime and DRM unverified |
 
 On Linux, install the downloaded package (adjust the filename as needed):
 
 ```bash
-sudo apt install ./EasyMedia-1.1.0-linux-x64.deb
+sudo apt install ./EasyMedia-1.2.0-linux-x64.deb
 ```
 
 Download packages from [GitHub Releases](https://github.com/marcolino/easymedia/releases). On Windows, run the installer. On macOS, experimental builds are unsigned and not notarized. See [BUILD.md](BUILD.md) for development and packaging instructions.
@@ -106,7 +106,13 @@ Only applicable modes are available for each channel. Radio supports ordinary au
 
 Netflix, Prime Video, Disney+, Apple TV, DAZN, NOW, Paramount+ and YouTube open their official websites. Sign in using the website itself; EasyMedia does not collect account passwords. Browser sessions persist in the active profile. A valid subscription may be required. EasyMedia uses Castlabs Electron with Widevine support and does not bypass authentication, DRM or regional restrictions.
 
-Netflix login and playback have been confirmed in the Linux development environment. Other services require individual testing. Rai 4 works via its official RaiPlay page; Rai Storia can play fullscreen after a manual Play click, but automatic startup has not been confirmed fixed. Tested alternative Mediapolis URLs returned access errors. Do not assume that every catalogue stream or logo works on every platform.
+Netflix login and playback have been confirmed in the Linux development environment. Other services require individual testing. Rai 4 works via its official RaiPlay page; Rai Storia, Rai Yoyo and Rai Gulp returned playback errors in H7 testing. Tested alternative Mediapolis URLs returned access errors. Do not assume that every catalogue stream or logo works on every platform.
+
+## Programme guide and recordings
+
+The XMLTV guide supports a primary provider and additional feeds configured in `src/config/epg.json`, with independent caches and channel-level fallback. No additional online provider is enabled by default. Italiana currently lacks guide coverage in the tested configuration.
+
+Immediate, scheduled and recurring recordings use FFmpeg for eligible accessible streams. Playback availability alone does not imply recording availability. Native RaiPlay recording is experimental and not enabled in the stable release; local HLS recording tests do not establish live RAI recording compatibility. RAI has been contacted for clarification about personal recording authorization. EasyMedia does not circumvent DRM, authentication, geographic restrictions or other access controls. Rai Radio 2 video was missing from the tested H7 interface; Rai Storia, Rai Yoyo and Rai Gulp returned playback errors. These issues are deferred. Physical FLIRC testing and manual recording enhancements are planned, not release features.
 
 ## Profiles, backup and reset
 

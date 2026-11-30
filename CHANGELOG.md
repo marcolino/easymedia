@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.2.0
+
+- Added XMLTV guide, scheduled viewing and recording management for eligible streams, including recurring recordings.
+- Added bundled FFmpeg/FFprobe build infrastructure and recording lifecycle safeguards.
+- Expanded the regular RaiPlay catalogue and added experimental native metadata discovery.
+- Added configurable EPG provider fallback and independent caches.
+- Known limitations: native RaiPlay recording is not enabled; authorization and live integration remain pending. Rai Radio 2 video was missing in GUI testing; Rai Storia, Rai Yoyo and Rai Gulp returned errors; Italiana lacked EPG.
+- Physical IR support, manual recording enhancements and DVB-T2 are deferred.
+- Release packages require platform-specific verification.
+
 ## 1.1.0
 
 ### Added

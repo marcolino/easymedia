@@ -70,6 +70,9 @@ jobs:
         shell: msys2 {0}
         run: bash scripts/build-media-tools.sh
 
+      - name: Validate bundled media tools and regression tests
+        run: npm run check
+
       - name: Generate macOS application icon
         if: runner.os == 'macOS'
         run: |
