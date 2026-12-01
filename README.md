@@ -4,7 +4,7 @@
 <p align="center">Free, open-source desktop media center for Linux, Windows and macOS.</p>
 <p align="center"><a href="https://github.com/marcolino/easymedia/releases"><strong>Download</strong></a> · <a href="https://marcolino.github.io/easymedia/">Website</a> · <a href="https://marcolino.github.io/easymedia/it/">Italiano</a> · <a href="docs/user-guide.md">User guide</a></p>
 <p align="center"><a href="https://github.com/marcolino/easymedia/releases"><img alt="Release" src="https://img.shields.io/github/v/release/marcolino/easymedia"></a> <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-blue"></a>
-<a href="https://github.com/marcolino/easymedia/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/marcolino/easymedia/total"></a> <a href="https://github.com/marcolino/easymedia/actions/workflows/build-release.yml"><img alt="Build status" src="https://github.com/marcolino/easymedia/actions/workflows/build-release.yml/badge.svg"></a> </p>
+<a href="https://github.com/marcolino/easymedia/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/marcolino/easymedia/total?color=blue"></a> <a href="https://github.com/marcolino/easymedia/actions/workflows/build-release.yml"><img alt="Build status" src="https://github.com/marcolino/easymedia/actions/workflows/build-release.yml/badge.svg"></a> </p>
 
 ## Everything in one place
 
