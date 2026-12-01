@@ -22,7 +22,8 @@
     "pack:linux": "electron-builder --linux --dir --x64",
     "vm": "virt-manager",
     "i18n:sort": "node scripts/i18n-sort.js",
-    "test": "node --test"
+    "test": "node --test",
+    "icons": "python3 scripts/generate-icons.py"
   },
   "private": true,
   "license": "MIT",
@@ -34,7 +35,7 @@
   "homepage": "https://github.com/marcolino/easymedia",
   "desktopName": "EasyMedia",
   "dependencies": {
-    "hls.js": "^1.6.0",
-    "@fontsource/open-sans": "^5.2.0"
+    "@fontsource/open-sans": "^5.2.0",
+    "hls.js": "^1.6.0"
   }
 }
