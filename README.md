@@ -2,7 +2,7 @@
 
 EasyMedia is a desktop launcher for live television, internet radio and subscription streaming services. Its fullscreen Home is designed for use on a television with a mouse, keyboard or keyboard-emulating remote control.
 
-![EasyMedia screenshot](screenshots/easytv-v2.png)
+![EasyMedia screenshot](screenshots/easymedia-1.2.0.png)
 
 ## Installation
 
