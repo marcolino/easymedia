@@ -94,3 +94,5 @@ body, button, input, select, textarea {
   color-scheme: light;
   }
 }
+
+#status.offline-error { color: #ff8585; font-weight: 700; font-size: 1.2em; }

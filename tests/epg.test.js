@@ -49,3 +49,31 @@ test('invalid programme records do not discard valid schedules', () => {
   assert.equal(guide.programmes.length, 2);
   assert.equal(guide.diagnostics.skipped, 3);
 });
+
+test('EPG follows HTTPS redirects with a shared timeout', async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'epg-redirect-'));
+  const calls = [];
+  try {
+    const result = await refresh({ url: 'https://example.test/feed', cachePath: path.join(dir, 'guide.json'), fetchImpl: async (url, options) => {
+      calls.push({ url, ...options });
+      return calls.length === 1 ? new Response(null, { status: 302, headers: { location: '/app/download.php?file=italy8.xml.gz' } }) : new Response(gzipSync(xml));
+    } });
+    assert.equal(result.programmes.length, 2);
+    assert.equal(calls[1].url, 'https://example.test/app/download.php?file=italy8.xml.gz');
+    assert.equal(calls[0].signal, calls[1].signal);
+    assert.equal(calls[0].redirect, 'manual');
+  } finally { await fs.rm(dir, { recursive: true, force: true }); }
+});
+
+test('EPG rejects insecure redirects and redirect loops', async () => {
+  let calls = 0;
+  const run = location => refresh({ url: 'https://example.test/feed', cachePath: '/unused', fetchImpl: async () => {
+    calls++;
+    return new Response(null, { status: 302, headers: { location } });
+  } });
+  await assert.rejects(run('http://example.test/feed'), /requires HTTPS/);
+  assert.equal(calls, 1);
+  calls = 0;
+  await assert.rejects(run('/feed'), /redirect limit/);
+  assert.equal(calls, 6);
+});

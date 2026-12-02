@@ -4,8 +4,14 @@ function clockTime(value) {
 }
 
 function updateClocks() {
+  const now = new Date();
+  const value = clockTime(now).padStart(5, '0');
+  const locale = document.documentElement.lang || undefined;
+  const dateLabel = now.toLocaleDateString(locale, {
+    weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'
+  });
   for (const clock of document.querySelectorAll('.current-clock')) {
-    const value = clockTime(Date.now()).padStart(5, '0');
+    if (clock.title !== dateLabel) clock.title = dateLabel;
     if (clock.dataset.time === value) continue;
     clock.dataset.time = value;
     clock.setAttribute('aria-label', value);

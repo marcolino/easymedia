@@ -15,11 +15,15 @@ function resolveChannel(guide, station, channelMap = {}) {
   const name = normalize(station.name);
   if (!name) return null;
   const matches = guide.channels.filter(c => c.names.some(n => normalize(n.text) === name));
-  return matches.length === 1 ? matches[0].id : null;
+  if (matches.length) return matches.length === 1 ? matches[0].id : null;
+  // Some XMLTV feeds use the channel ID as their display name.
+  const qualified = guide.channels.filter(c => [c.id, ...c.names.map(n => n.text)]
+    .some(value => normalize(String(value).replace(/\.it$/i, '')) === name));
+  return qualified.length === 1 ? qualified[0].id : null;
 }
 
 function createEPGService(profile, config, options = {}) {
-  const sources = [{ id: 'primary', url: config.url, channelMap: config.channelMap },
+  const sources = [{ id: 'primary', name: config.name, url: config.url, channelMap: config.channelMap },
     ...(config.providers || [])];
   const ids = new Set();
   for (const source of sources) {
@@ -34,6 +38,9 @@ function createEPGService(profile, config, options = {}) {
     guide: null,
     error: null
   }));
+  if (config.preferredProvider) {
+    states.sort((a, b) => Number(b.source.id === config.preferredProvider) - Number(a.source.id === config.preferredProvider));
+  }
   const interval = (config.refreshHours || 6) * 3600000;
   let pending = null;
   let timer = null;
@@ -62,11 +69,17 @@ function createEPGService(profile, config, options = {}) {
     if (pending) return pending;
     pending = Promise.all(states.map(async state => {
       if (!state.source.url) return;
+      if (state.source.refreshHours) {
+        const now = Date.now();
+        if (now - (state.guide?.fetchedAt || 0) < state.source.refreshHours * 3600000) return;
+        if (now - (state.lastAttempt || 0) < 3600000) return;
+        state.lastAttempt = Date.now();
+      }
       try {
         state.guide = await refresh({ url: state.source.url, cachePath: state.cachePath, fetchImpl: options.fetchImpl });
         state.error = null;
       } catch (e) {
-        state.error = state.source.id === 'primary' && states.length === 1 ? e.message : 'EPG refresh failed';
+        state.error = e.cause?.message ? `${e.message}: ${e.cause.message}` : e.message;
       }
     })).then(() => {
       pending = null;
@@ -83,7 +96,7 @@ function createEPGService(profile, config, options = {}) {
       } catch { /* Missing or unreadable cache is non-fatal. */ }
     }));
     if (stopped || !states.some(s => s.source.url) || timer) return;
-    if (states.some(s => s.source.url && (!s.guide || Date.now() - s.guide.fetchedAt >= interval))) void update();
+    if (states.some(s => s.source.url && (!s.guide || Date.now() - s.guide.fetchedAt >= (s.source.refreshHours ? s.source.refreshHours * 3600000 : interval)))) void update();
     timer = setInterval(() => void update(), interval);
     timer.unref?.();
   }
@@ -99,7 +112,8 @@ function createEPGService(profile, config, options = {}) {
     for (const { source, guide } of states) {
       const id = resolveChannel(guide, station, source.channelMap);
       if (!id) continue;
-      const rows = guide.programmes.filter(p => p.channel === id).sort((a, b) => a.start - b.start);
+      const rows = guide.programmes.filter(p => p.channel === id).sort((a, b) => a.start - b.start)
+        .map(p => source.name ? { ...p, epgProvider: source.name } : p);
       if (rows.some(p => p.stop > now)) return rows;
       if (rows.length && !historical) historical = rows;
     }
@@ -116,9 +130,21 @@ function createEPGService(profile, config, options = {}) {
 
   function schedule(stations) {
     const now = Date.now();
-    const rows = stations.filter(s => !s.service).map(s => {
-      return { id: s.id, name: s.name, number: s.number,
-        programmes: entries(s, now) };
+    const groups = new Map();
+    for (const station of stations.filter(s => !s.service)) {
+      const name = normalize(station.name);
+      // Only group matching names when their assigned numbers do not conflict.
+      const group = [...groups.values()].find(g => name && g.name === name &&
+        g.stations.every(s => s.number == null || station.number == null || s.number === station.number));
+      if (group) group.stations.push(station);
+      else groups.set(station.id, { name, stations: [station] });
+    }
+    const rows = [...groups.values()].map(({ stations: members }) => {
+      const station = members.find(s => s.directUrl) || members[0];
+      // Keep the real station ID and schedule used by recording IPC.
+      return { id: station.id, name: station.name, number: station.number ?? members.find(s => s.number != null)?.number,
+        ...(members.length > 1 ? { aliases: members.map(s => s.id) } : {}),
+        programmes: entries(station, now) };
     }).sort((a,b) => (a.number ?? Infinity) - (b.number ?? Infinity) || a.name.localeCompare(b.name));
     const end = rows.reduce((max,r) => r.programmes.reduce((m,p) => Math.max(m,p.stop),max),Date.now());
     return { rows, end };

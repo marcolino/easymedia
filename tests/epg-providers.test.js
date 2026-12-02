@@ -62,3 +62,48 @@ test('H8a prefers primary coverage and falls back when primary expires', async (
     await fs.rm(profile, { recursive: true, force: true });
   }
 });
+
+test('named preferred provider preserves legacy cache and throttles downloads', async () => {
+  const profile = await fs.mkdtemp(path.join(os.tmpdir(), 'epg-open8-'));
+  let calls = 0;
+  const service = createEPGService(profile, {
+    ...config, name: 'EPGShare01', preferredProvider: 'open8',
+    providers: [{ id: 'open8', name: 'Open-EPG Italy 8', url: 'https://example.org/open8', refreshHours: 24 }]
+  }, { fetchImpl: async url => {
+    if (url.endsWith('open8')) {
+      calls++;
+      return new Response(xml('Rai 1', 'Preferred'));
+    }
+    return new Response(xml('Rai 2', 'Fallback'));
+  } });
+  try {
+    await service.update();
+    await service.update();
+    assert.equal(calls, 1);
+    assert.equal(service.programmes({ name: 'Rai 1' }).next.epgProvider, 'Open-EPG Italy 8');
+    assert.equal(service.programmes({ name: 'Rai 2' }).next.epgProvider, 'EPGShare01');
+    await fs.access(path.join(profile, 'epg-cache.json'));
+    await fs.access(path.join(profile, 'epg-cache-open8.json'));
+  } finally {
+    service.stop();
+    await fs.rm(profile, { recursive: true, force: true });
+  }
+});
+
+test('Italian identifier-style names resolve conservatively', () => {
+  const { resolveChannel } = require('../src/epg-service');
+  const channel = id => ({ id, names: [{ text: id }] });
+  const guide = { channels: [channel('Rai Sport.it'), channel('Rai 1.it')] };
+  assert.equal(resolveChannel(guide, { name: 'Rai Sport' }), 'Rai Sport.it');
+  assert.equal(resolveChannel(guide, { name: 'Rai 1' }), 'Rai 1.it');
+  guide.channels.push(channel('Rai1.it'));
+  assert.equal(resolveChannel(guide, { name: 'Rai 1' }), null);
+});
+
+test('Open-EPG configuration maps Italia 1 to Italia Uno.it', () => {
+  const { resolveChannel } = require('../src/epg-service');
+  const config = require('../src/config/epg.json');
+  const provider = config.providers.find(p => p.id === 'open8');
+  const guide = { channels: ['Italia Uno.it', 'Mediaset Italia Due.it'].map(id => ({ id, names: [{ text: id }] })) };
+  assert.equal(resolveChannel(guide, { id: 'italia1', name: 'Italia 1' }, provider.channelMap), 'Italia Uno.it');
+});

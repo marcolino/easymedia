@@ -19,7 +19,7 @@ git config --global url."https://github.com/".insteadOf "ssh://git@github.com/"
 git config --global --add url."https://github.com/".insteadOf "git@github.com:"
 ```
 
-Commit `package-lock.json` alongside dependency or version changes. Use `npm ci` for reproducible builds. On Linux, `npm start` uses XWayland; `npm run start:wayland` uses native Wayland. `EASYTV_TRAY=1 npm start` enables the optional tray. Create `.tmp` and `.electron-cache` if needed.
+Commit `package-lock.json` alongside dependency or version changes. Use `npm ci` for reproducible builds. On Linux, `npm start` lets Electron select the display backend automatically. To override it, use `npm start -- --ozone-platform=x11` or `npm start -- --ozone-platform=wayland`. `EASYTV_TRAY=1 npm start` enables the optional tray. Create `.tmp` and `.electron-cache` if needed.
 
 ## Source layout
 

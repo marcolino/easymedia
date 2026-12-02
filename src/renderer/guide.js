@@ -114,7 +114,7 @@
     const viewport = make('div', 'guide-scroll');
     dialog.append(viewport);
     const end = nextDay(day), scale = 1 / 10000, width = (end - day) * scale;
-    const rows = data.rows.filter(r => !filter || saved.favorites.tv.includes(r.id));
+    const rows = data.rows.filter(r => !filter || (r.aliases || [r.id]).some(id => saved.favorites.tv.includes(id)));
     const timeline = make('div', 'guide-row guide-timeline');
     timeline.append(make('div', 'guide-channel', t('Channel number')));
     const ticks = make('div', 'guide-track');
@@ -147,7 +147,7 @@
         b.classList.toggle('guide-recorded', recorded);
         b.style.left = (Math.max(day, p.start) - day) * scale + 'px';
         b.style.width = Math.max(1, (Math.min(end, p.stop) - Math.max(day, p.start)) * scale) + 'px';
-        b.title = window.epgUI.line(p, lang());
+        b.title = [window.epgUI.line(p, lang()), p.epgProvider && `EPG: ${p.epgProvider}`].filter(Boolean).join('\n');
         b.classList.toggle('guide-current', p.start <= Date.now() && Date.now() < p.stop);
         b.ondblclick = () => { if (!editing && p.start <= Date.now() && Date.now() < p.stop)
           watch(row); };
@@ -351,17 +351,26 @@
     return new Promise(resolve => {
       form.addEventListener('close', () => { form.remove(); resolve(recordings); }, { once: true });
       actions.append(button(t('Cancel'), () => form.close()));
-      actions.append(button(t('Schedule recording'), async () => {
+      const submit = button(t('Schedule recording'), async () => {
+        if (submit.disabled) return;
+        showStarting(submit, t('Schedule recording'));
+        actions.firstElementChild.disabled = true;
         try {
           recordings = await window.easyTV.addRecording(cell.row.id, cell.p.start,
             mode.value === 'once' ? null : { from: from.value, until: mode.value === 'period' ? until.value : null });
           form.close();
         } catch {
           form.append(make('p', '', t('Recording failed: check FFmpeg and destination folder')));
+          submit.disabled = false;
+          submit.removeAttribute('aria-busy');
+          submit.textContent = t('Schedule recording');
+          decorateButton(submit, t('Schedule recording'));
+          actions.firstElementChild.disabled = false;
         }
-      }));
+      });
+      actions.append(submit);
       form.addEventListener('keydown', e => e.stopPropagation());
-      form.addEventListener('cancel', e => e.stopPropagation());
+      form.addEventListener('cancel', e => { e.stopPropagation(); if (submit.disabled) e.preventDefault(); });
       form.showModal();
     });
   }
@@ -502,7 +511,7 @@
   function renderDeleteToasts(panel) {
     const stack = make('div', 'recording-delete-toasts');
     for (const job of recordings.pendingDeletes || []) {
-      const toast = make('div', 'guide-reservation');
+      const toast = make('div', 'undo-toast');
       toast.append(make('span', '', `${t('Recording queued for deletion')}: ${job.title}`));
       const undo = button(t('Undo deletion'), async () => {
         recordings = await window.easyTV.undoRecordingDelete(job.id);
@@ -514,7 +523,14 @@
       progress.append(fill);
       const remaining = Math.max(0, Math.min(7000, job.deadline - Date.now()));
       fill.animate([{ transform: `scaleX(${remaining / 7000})` }, { transform: 'scaleX(0)' }], { duration: remaining, fill: 'forwards', easing: 'linear' });
-      toast.append(undo, progress);
+      const close = button('×', async () => {
+        close.disabled = undo.disabled = true;
+        recordings = await window.easyTV.commitRecordingDelete(job.id);
+        if (dialog.open && recordingPanel) showRecordings();
+      });
+      close.title = t('Delete now');
+      close.setAttribute('aria-label', close.title);
+      toast.append(undo, close, progress);
       stack.append(toast);
     }
     panel.append(stack);

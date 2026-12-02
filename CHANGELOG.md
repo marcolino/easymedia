@@ -1,5 +1,31 @@
 # Changelog
 
+## 1.2.1
+
+- Place recording counts before category names in the native tray menu.
+
+- Add tray menu icons and separate scheduled, ongoing, completed and failed recording counts.
+
+- Map Italia 1 to the Open-EPG Italia Uno.it identifier.
+
+- Group equivalent TV Guide channels without deleting catalogue entries; recognize Italian XMLTV identifier-style display names.
+
+- Follow bounded HTTPS EPG redirects, preserve provider errors and throttle failed refresh retries.
+
+- Prefer Open-EPG Italy 8, with daily download throttling and EPGShare01 fallback; show the source in guide tooltips.
+
+- Use consistent Wi-Fi symbols for network status and manual verification results.
+
+- Show the localized current date when hovering over the clock.
+
+- Manual Internet checks use Chromium networking; offline TV playback reports disconnection before loading a stream.
+- Recording scheduling shows a busy indicator; deletion toasts support immediate deletion and undo.
+- Development startup uses Electron’s automatic display backend selection.
+
+- Overlay recording deletion notifications without shifting the list.
+- Add event-driven network indicator, on-demand Internet verification and offline playback feedback (no background connectivity probes).
+- Filter small pointer movements while fullscreen controls are hidden.
+
 ## 1.2.0
 
 - Added XMLTV guide, scheduled viewing and recording management for eligible streams, including recurring recordings.

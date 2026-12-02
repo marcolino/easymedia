@@ -1061,3 +1061,12 @@ body > .media-header {
   align-items: stretch;
   grid-column: 1;
 }
+
+.network-status[data-state="online"], .network-status[data-state="verified"] { color: #429b65; }
+.network-status[data-state="checking"], .network-status[data-state="unreachable"] { color: #d5a142; }
+.network-status[data-state="offline"] { color: #db6464; }
+
+#network-status { display: inline-flex; align-items: center; justify-content: center; padding: 0; line-height: 1; }
+#network-status svg { display: block; width: 24px; height: 24px; flex: none; margin: 0; }
+#network-status[data-state="checking"] svg { animation: network-spin .8s linear infinite; }
+@keyframes network-spin { to { transform: rotate(360deg); } }

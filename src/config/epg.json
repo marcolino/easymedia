@@ -14,5 +14,18 @@
     "tv8": "TV8.HD.it",
     "nove": "Nove.it"
   },
-  "providers": []
+  "providers": [
+    {
+      "id": "open8",
+      "name": "Open-EPG Italy 8",
+      "url": "https://www.open-epg.com/files/italy8.xml.gz",
+      "refreshHours": 24,
+      "channelMap": {
+        "tv8": "TV8.it",
+        "italia1": "Italia Uno.it"
+      }
+    }
+  ],
+  "preferredProvider": "open8",
+  "name": "EPGShare01"
 }

@@ -210,3 +210,29 @@
 #epg-guide .programme-recording-actions .go-to-recordings {
   margin-left: auto;
 }
+
+#epg-guide .recording-delete-toasts {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 20;
+  width: min(460px, calc(100vw - 48px));
+  max-height: 45vh;
+  overflow: auto;
+  pointer-events: none;
+}
+#epg-guide .recording-delete-toasts .guide-reservation {
+  pointer-events: auto;
+  background: var(--em-303948, #303948);
+  border: 1px solid var(--em-465063, #465063);
+  border-radius: 10px;
+  padding: 12px;
+  margin: 8px 0;
+  box-shadow: 0 4px 18px #0005;
+  font-family: inherit;
+}
+
+#epg-guide .recording-delete-toasts .undo-toast { pointer-events: auto; margin: 8px 0; flex-wrap: wrap; background: #20563d; color: white; }
+#epg-guide .recording-delete-toasts .undo-toast > span { flex: 1; }
+#epg-guide .recording-delete-progress { position: absolute; bottom: 0; left: 0; height: 3px; }
+#epg-guide .recording-delete-fill { background: #75d6a0; }

@@ -152,6 +152,10 @@
   "Recording unavailable": "Recording unavailable",
   "Go to recordings": "Go to recordings",
   "Recordings": "Recordings",
+  "Scheduled recordings": "Scheduled",
+  "Ongoing recordings": "In progress",
+  "Completed recordings": "Completed",
+  "Failed recordings": "Failed",
   "Recordings ({active} ongoing, {completed} completed, {failed} failed)": "Recordings ({active} ongoing, {completed} completed, {failed} failed)",
   "Recurring rules": "Recurring recordings",
   "Refresh programme guide": "Refresh programme guide",
@@ -203,5 +207,15 @@
   "Web": "Web",
   "{name} — channel {number}": "{name} — channel {number}",
   "Recording stream warning": "Recording stream warning",
-  "Recording requested. The stream may be unavailable; check the recording status later.": "Recording requested. The stream may be unavailable; check the recording status later."
+  "Recording requested. The stream may be unavailable; check the recording status later.": "Recording requested. The stream may be unavailable; check the recording status later.",
+  "Internet connection available": "Internet connection available",
+  "Checking connection...": "Checking connection...",
+  "No Internet connection": "No Internet connection",
+  "Network connection available": "Network connection available",
+  "No network connection": "No network connection",
+  "Internet access verified": "Internet access verified",
+  "Internet access could not be verified": "Internet access could not be verified",
+  "Click to check Internet access": "Click to check Internet access",
+  "Last Internet check: {time}": "Last Internet check: {time}",
+  "Delete now": "Delete now"
 }

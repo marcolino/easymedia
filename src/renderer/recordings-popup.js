@@ -137,7 +137,16 @@ function renderUndo(model) {
     progress.append(fill);
     const remaining = Math.max(0, Math.min(7000, job.deadline - Date.now()));
     fill.animate([{ transform: `scaleX(${remaining / 7000})` }, { transform: 'scaleX(0)' }], { duration: remaining, fill: 'forwards', easing: 'linear' });
-    toast.append(label, undo, progress);
+    const close = document.createElement('button');
+    close.textContent = '×';
+    close.title = model.deleteNow;
+    close.setAttribute('aria-label', model.deleteNow);
+    close.onclick = async () => {
+      close.disabled = undo.disabled = true;
+      await api.action(job.id, 'commit-delete');
+      await refresh();
+    };
+    toast.append(label, undo, close, progress);
     stack.append(toast);
   }
 }

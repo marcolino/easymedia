@@ -1,5 +1,7 @@
 const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('easyTV', {
+  networkStatus: () => ipcRenderer.invoke('network-status'),
+  networkRefresh: () => ipcRenderer.invoke('network-refresh'),
   findStationLogo: (station, kind, force) => ipcRenderer.invoke('find-station-logo', station, kind, force),
   currentDirectTV: () => ipcRenderer.invoke('current-direct-tv'),
   directTVWeb: () => ipcRenderer.invoke('direct-tv-web'),
@@ -31,6 +33,7 @@ contextBridge.exposeInMainWorld('easyTV', {
   removeRecordingRule: id => ipcRenderer.invoke('recording-rule-remove', id),
   stopRecording: id => ipcRenderer.invoke('recording-stop', id),
   cancelRecording: id => ipcRenderer.invoke('recording-cancel', id),
+  commitRecordingDelete: id => ipcRenderer.invoke('recording-commit-delete', id),
   undoRecordingDelete: id => ipcRenderer.invoke('recording-undo-delete', id),
   deleteRecording: id => ipcRenderer.invoke('recording-delete', id),
   playRecording: id => ipcRenderer.invoke('recording-play', id),

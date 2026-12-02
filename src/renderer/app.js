@@ -1037,6 +1037,66 @@ async function initialize() {
   saved = preferences;
   localeData = i18n;
   appInfo = info;
+  const networkButton = document.getElementById('network-status');
+  let networkState = navigator.onLine ? 'online' : 'offline';
+  let networkGeneration = 0;
+  let lastCheck = null;
+  let checking = false;
+  const networkKeys = {
+    online: 'Network connection available',
+    offline: 'No network connection',
+    checking: 'Checking connection...',
+    verified: 'Internet access verified',
+    unreachable: 'Internet access could not be verified'
+  };
+  function renderNetwork() {
+    const label = t(networkKeys[networkState]);
+    networkButton.dataset.state = networkState;
+    const wifi = '<path d="M3 9a14 14 0 0 1 18 0M6 13a9 9 0 0 1 12 0M9 17a4.5 4.5 0 0 1 6 0"/><circle cx="12" cy="20" r="1" fill="currentColor" stroke="none"/>';
+    const shapes = {
+      online: wifi,
+      offline: wifi + '<path d="M3 3l18 18"/>',
+      checking: '<path d="M12 4a8 8 0 1 1-8 8"/>',
+      verified: wifi,
+      unreachable: wifi
+    };
+    networkButton.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">${shapes[networkState]}</svg>`;
+    networkButton.title = [label, t('Click to check Internet access'), lastCheck && t('Last Internet check: {time}', { time: lastCheck.toLocaleTimeString(document.documentElement.lang || undefined) })].filter(Boolean).join('\n');
+    networkButton.setAttribute('aria-label', networkButton.title);
+    networkButton.setAttribute('aria-busy', String(checking));
+  }
+  function networkChanged() {
+    networkGeneration++;
+    networkState = navigator.onLine ? 'online' : 'offline';
+    lastCheck = null;
+    renderNetwork();
+  }
+  networkButton.onclick = async () => {
+    if (checking) return;
+    const generation = networkGeneration;
+    checking = true;
+    networkState = 'checking';
+    renderNetwork();
+    try {
+      const result = await window.easyTV.networkRefresh();
+      if (generation !== networkGeneration) return;
+      networkState = navigator.onLine ? result : 'offline';
+      lastCheck = new Date();
+      notify(t(networkKeys[networkState]), networkState === 'verified' ? 'success' : 'warning');
+    } catch (error) {
+      if (generation !== networkGeneration) return;
+      networkState = navigator.onLine ? 'unreachable' : 'offline';
+      lastCheck = new Date();
+      notify(t(networkKeys[networkState]), 'warning');
+    } finally {
+      checking = false;
+      renderNetwork();
+    }
+  };
+  window.addEventListener('online', networkChanged);
+  window.addEventListener('offline', networkChanged);
+  new MutationObserver(renderNetwork).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
+  renderNetwork();
   themeSelect.addEventListener('change', () => {
     if (!editing || saving) return;
     draft.theme = themeSelect.value;

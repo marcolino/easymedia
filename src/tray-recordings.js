@@ -25,6 +25,7 @@ function summarize(entries, seen) {
   const count = predicate => rows.filter(predicate).length;
   return {
     entries: rows,
+    pending: count(e => e.status === 'pending'),
     active: count(e => e.status === 'recording'),
     completed: count(e => completed.includes(e.status)),
     failed: count(e => failed.includes(e.status)),
@@ -34,4 +35,9 @@ function summarize(entries, seen) {
   };
 }
 
-module.exports = { summarize };
+// Keep native menu labels left-aligned, without artificial padding.
+function formatCounts(items) {
+  return items.map(({ icon, label, count }) => `${icon}  ${count} ${label}`);
+}
+
+module.exports = { summarize, formatCounts };

@@ -25,3 +25,24 @@ test('literal IPC handler names are unique', async () => {
   const names = [...source.matchAll(/ipcMain\.handle\(\s*['"]([^'"]+)['"]/g)].map(m=>m[1]);
   assert.equal(new Set(names).size,names.length);
 });
+
+test('guide groups equivalent custom and official channels without losing direct ID', async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'guide-duplicates-'));
+  const service = createEPGService(dir, {});
+  try {
+    const stations = [
+      { id: 'rai4', name: 'Rai 4', url: 'https://example.org/web' },
+      { id: 'custom-1', name: 'Rai 4', number: 14, directUrl: 'https://example.org/live' },
+      { id: 'other', name: 'Rai 4', number: 99 },
+      { id: 'rai5', name: 'Rai 5' }
+    ];
+    const rows = service.schedule(stations).rows;
+    assert.deepEqual(rows.map(r => r.id), ['custom-1', 'other', 'rai5']);
+    assert.deepEqual(rows[0].aliases, ['rai4', 'custom-1']);
+    assert.equal(rows[0].number, 14);
+    assert.equal(stations.length, 4);
+  } finally {
+    service.stop();
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+});

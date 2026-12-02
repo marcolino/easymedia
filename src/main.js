@@ -1,6 +1,11 @@
 
 const { mediaTool } = require('./media-tools');
 const { app, BrowserWindow, ipcMain, Tray, Menu, nativeImage, components, session, globalShortcut, dialog } = require('electron');
+const { net } = require('electron');
+const { createNetworkMonitor, probe } = require('./network-monitor');
+const networkMonitor = createNetworkMonitor({ isOnline: () => net.isOnline(), check: url => probe(url, net.fetch.bind(net)) });
+ipcMain.handle('network-status', () => networkMonitor.status());
+ipcMain.handle('network-refresh', () => networkMonitor.refresh());
 const path = require('node:path');
 const fs = require('node:fs');
 
@@ -427,8 +432,9 @@ function hideCursor(window) {
         }
       }
 
+      const acceptPointer = (${require('./renderer/pointer-filter').createPointerFilter.toString()})(12);
       function onActivity(event) {
-        if (!event.isTrusted) return;
+        if (!event.isTrusted || !acceptPointer(event, Date.now() - lastActivity >= 2500)) return;
 
         lastActivity = Date.now();
         updateCursor();
@@ -436,7 +442,8 @@ function hideCursor(window) {
 
       document.addEventListener('mousemove', onActivity, true);
       document.addEventListener('keydown', onActivity, true);
-      document.addEventListener('pointermove', onActivity, true);
+      document.addEventListener('pointerdown', onActivity, true);
+      document.addEventListener('wheel', onActivity, true);
 
       updateCursor();
 
@@ -700,7 +707,7 @@ function openChannel(channelId, forceWeb = false, preview = false) {
     }
   });
   currentWindow.webContents.on('dom-ready', async () => {
-    if (currentWindow.isDestroyed())
+    if (currentWindow.isDestroyed() || currentWindow.webContents.getURL().startsWith('file:'))
       return;
     currentWindow.webContents.setAudioMuted(false);
     if (!interactiveWeb) hideCursor(currentWindow);
@@ -970,7 +977,21 @@ function openChannel(channelId, forceWeb = false, preview = false) {
     })()`).catch(() => {
       });
     });
-  currentWindow.loadURL(channel.url);
+  const showOffline = () => currentWindow.loadFile(path.join(__dirname, 'renderer/network-error.html'), {
+    query: { message: t('No network connection'), retry: t('Retry'), url: channel.url }
+  }).catch(console.error);
+  if (networkMonitor.status() === 'offline') {
+    showOffline();
+    return;
+  }
+  currentWindow.loadURL(channel.url).catch(async error => {
+    if (currentWindow.isDestroyed() || streamWindow !== currentWindow || error.code === 'ERR_ABORTED') return;
+    const status = networkMonitor.status();
+    if (currentWindow.isDestroyed() || streamWindow !== currentWindow) return;
+    if (status === 'offline' || /ERR_INTERNET_DISCONNECTED/.test(String(error))) {
+      showOffline();
+    }
+  });
 }
 // ------------------------------------------------------------
 // Optional system tray
@@ -1017,24 +1038,31 @@ function queueRecordingDelete(id) {
   const entry = recorder.list().entries.find(e => e.id === id);
   if (!entry || pendingDeletes.has(id)) return recordingView();
   const job = { id, title: entry.title, deadline: Date.now() + DELETE_DELAY };
-  job.timer = setTimeout(async () => {
-    try {
-      await recorder.discardRecording(id);
-    } catch (error) {
-      await dialog.showMessageBox({ type: 'error', message: t('Unable to delete recording'), detail: error.message });
-    } finally {
-      pendingDeletes.delete(id);
-      updateTrayMenu();
-    }
-  }, DELETE_DELAY);
+  job.timer = setTimeout(() => { void commitRecordingDelete(id); }, DELETE_DELAY);
   pendingDeletes.set(id, job);
   updateTrayMenu();
   return recordingView();
 }
 
+async function commitRecordingDelete(id) {
+  const job = pendingDeletes.get(id);
+  if (!job || job.committing) return recordingView();
+  job.committing = true;
+  clearTimeout(job.timer);
+  try {
+    await recorder.discardRecording(id);
+  } catch (error) {
+    await dialog.showMessageBox({ type: 'error', message: t('Unable to delete recording'), detail: error.message });
+  } finally {
+    pendingDeletes.delete(id);
+    updateTrayMenu();
+  }
+  return recordingView();
+}
+
 function undoRecordingDelete(id) {
   const job = pendingDeletes.get(id);
-  if (job && Date.now() < job.deadline) {
+  if (job && !job.committing && Date.now() < job.deadline) {
     clearTimeout(job.timer);
     pendingDeletes.delete(id);
   }
@@ -1045,22 +1073,30 @@ function undoRecordingDelete(id) {
 function updateTrayMenu() {
   if (!tray) return;
   const { entries, folder } = recordingView();
-  const model = require('./tray-recordings').summarize(entries, seenRecordings);
+  const { summarize, formatCounts } = require('./tray-recordings');
+  const model = summarize(entries, seenRecordings);
   const label = t('Recordings ({active} ongoing, {completed} completed, {failed} failed)', model);
-  const signature = JSON.stringify([entries, [...seenRecordings], folder, label, t('Exit')]);
+  const counts = formatCounts([
+    { icon: '◷', label: t('Scheduled recordings'), count: model.pending },
+    { icon: '●', label: t('Ongoing recordings'), count: model.active },
+    { icon: '✓', label: t('Completed recordings'), count: model.completed },
+    { icon: '×', label: t('Failed recordings'), count: model.failed }
+  ]);
+  const signature = JSON.stringify([entries, [...seenRecordings], folder, label, counts, t('Exit')]);
   if (signature === traySignature) return;
   tray.setToolTip(`EasyMedia · ${label}`);
   tray.setContextMenu(Menu.buildFromTemplate([
-    { label: t('Open EasyTV'), click: showMainFromTray },
+    { label: `▣  ${t('Open EasyTV')}`, click: showMainFromTray },
     { type: 'separator' },
-    { label, click: trayAction(showRecordingsPopup) },
-    { label: t('Open recording folder'), click: trayAction(async () => {
+    { label: `▤  ${t('Recordings')}`, click: trayAction(showRecordingsPopup) },
+    ...counts.map(label => ({ label: `\u2003${label}`, click: trayAction(showRecordingsPopup) })),
+    { label: `📁  ${t('Open recording folder')}`, click: trayAction(async () => {
       fs.mkdirSync(folder, { recursive: true });
       const error = await require('electron').shell.openPath(folder);
       if (error) throw Error(error);
     }) },
     { type: 'separator' },
-    { label: t('Exit'), click: requestQuit }
+    { label: `⏻  ${t('Exit')}`, click: requestQuit }
   ]));
   traySignature = signature;
 }
@@ -1117,7 +1153,7 @@ ipcMain.handle('tray-popup-list', event => {
   const dateFormat = new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : locale, { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
   return {
     theme: preferences.get().theme,
-    pendingDeletes: view.pendingDeletes, undo: t('Undo deletion'), deleted: t('Recording queued for deletion'),
+    pendingDeletes: view.pendingDeletes, undo: t('Undo deletion'), deleted: t('Recording queued for deletion'), deleteNow: t('Delete now'),
     title: t('Recordings ({active} ongoing, {completed} completed, {failed} failed)', model),
     fresh: t('New recordings: {count}', { count: model.fresh }),
     empty: t('No recordings'), close: t('Close'),
@@ -1141,6 +1177,7 @@ ipcMain.handle('tray-popup-action', async (event, id, action) => {
   popupAuthorized(event);
   if (action === 'close') { recordingsPopup.close(); return; }
   if (action === 'undo') return undoRecordingDelete(id);
+  if (action === 'commit-delete') return commitRecordingDelete(id);
   if (popupBusy) return;
   const entry = recorder.list().entries.find(e => e.id === id);
   if (!entry) return;
@@ -1390,6 +1427,11 @@ ipcMain.handle('recording-stop', (event, id) => {
 ipcMain.handle('recording-delete', (event, id) => {
   scheduleAuthorized(event);
   return queueRecordingDelete(id);
+});
+
+ipcMain.handle('recording-commit-delete', (event, id) => {
+  scheduleAuthorized(event);
+  return commitRecordingDelete(id);
 });
 
 ipcMain.handle('recording-undo-delete', (event, id) => {
@@ -1670,7 +1712,7 @@ app.on('before-quit', event => {
   quitting = 'stopping';
   clearInterval(scheduleTimer);
   for (const [id, job] of pendingDeletes) {
-    if (Date.now() < job.deadline) {
+    if (!job.committing && Date.now() < job.deadline) {
       clearTimeout(job.timer);
       pendingDeletes.delete(id);
     }

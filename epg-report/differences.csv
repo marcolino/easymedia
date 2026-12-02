@@ -1,0 +1,130 @@
+provider,title,reference_start,start_delta_min,stop_delta_min,status
+open3,diMartedi',2026-12-01T21:15:00+01:00,,,unmatched
+open3,TG La7 Notte,2026-12-02T01:00:00+01:00,-15.0,-15.0,matched
+open3,Otto e mezzo,2026-12-02T01:10:00+01:00,-15.0,-15.0,matched
+open3,Camera con vista,2026-12-02T01:50:00+01:00,,,unmatched
+open3,La torre di Babele Doc,2026-12-02T02:15:00+01:00,40.0,40.0,matched
+open3,L'aria che tira,2026-12-02T03:15:00+01:00,40.0,0.0,matched
+open3,"Tagada', tutto quanto fa politica",2026-12-02T05:15:00+01:00,0.0,0.0,matched
+open3,Meteo,2026-12-02T06:00:00+01:00,0.0,0.0,matched
+open3,Traffico,2026-12-02T06:05:00+01:00,0.0,0.0,matched
+open3,Oroscopo,2026-12-02T06:10:00+01:00,0.0,0.0,matched
+open3,Meteo,2026-12-02T06:15:00+01:00,0.0,0.0,matched
+open3,Traffico,2026-12-02T06:20:00+01:00,0.0,0.0,matched
+open3,Oroscopo,2026-12-02T06:25:00+01:00,0.0,0.0,matched
+open3,Meteo,2026-12-02T06:30:00+01:00,0.0,0.0,matched
+open3,Traffico,2026-12-02T06:35:00+01:00,0.0,0.0,matched
+open3,Oroscopo,2026-12-02T06:40:00+01:00,0.0,0.0,matched
+open3,Meteo,2026-12-02T06:45:00+01:00,0.0,0.0,matched
+open3,Traffico,2026-12-02T06:50:00+01:00,0.0,0.0,matched
+open3,Oroscopo,2026-12-02T06:55:00+01:00,0.0,0.0,matched
+open3,Omnibus News,2026-12-02T07:00:00+01:00,0.0,0.0,matched
+open3,TG La7 ore 7.40,2026-12-02T07:40:00+01:00,0.0,0.0,matched
+open3,Omnibus Meteo,2026-12-02T07:55:00+01:00,0.0,0.0,matched
+open3,Omnibus La7,2026-12-02T08:00:00+01:00,0.0,0.0,matched
+open3,Coffee Break,2026-12-02T09:40:00+01:00,0.0,0.0,matched
+open3,L'aria che tira,2026-12-02T11:00:00+01:00,0.0,0.0,matched
+open3,TG La7 ore 13.30,2026-12-02T13:30:00+01:00,0.0,0.0,matched
+open3,"Tagada', tutto quanto fa politica",2026-12-02T14:15:00+01:00,0.0,0.0,matched
+open3,Taga Focus,2026-12-02T16:40:00+01:00,0.0,0.0,matched
+open3,La torre di Babele Doc,2026-12-02T17:30:00+01:00,0.0,0.0,matched
+open3,Ignoto X: dentro e oltre le storie di...,2026-12-02T18:30:00+01:00,,,unmatched
+open3,TG La7 ore 20,2026-12-02T20:00:00+01:00,0.0,0.0,matched
+open3,Otto e mezzo,2026-12-02T20:35:00+01:00,0.0,0.0,matched
+open3,Una giornata particolare,2026-12-02T21:15:00+01:00,0.0,0.0,matched
+open3,L'Europa vista dall'alto,2026-12-02T23:40:00+01:00,0.0,15.0,matched
+open3,LIKE - Tutto cio' che piace,2026-12-02T01:35:00+01:00,,,alternative-only
+open3,Le parole della salute,2026-12-02T02:15:00+01:00,,,alternative-only
+open3,Ignoto X: dentro e oltre le storie di cronaca,2026-12-02T18:30:00+01:00,,,alternative-only
+open8,diMartedi',2026-12-01T21:15:00+01:00,,,unmatched
+open8,TG La7 Notte,2026-12-02T01:00:00+01:00,,,unmatched
+open8,Otto e mezzo,2026-12-02T01:10:00+01:00,,,unmatched
+open8,Camera con vista,2026-12-02T01:50:00+01:00,,,unmatched
+open8,La torre di Babele Doc,2026-12-02T02:15:00+01:00,,,unmatched
+open8,L'aria che tira,2026-12-02T03:15:00+01:00,-10.0,-10.0,matched
+open8,"Tagada', tutto quanto fa politica",2026-12-02T05:15:00+01:00,-10.0,0.0,matched
+open8,Meteo,2026-12-02T06:00:00+01:00,0.0,0.0,matched
+open8,Traffico,2026-12-02T06:05:00+01:00,0.0,0.0,matched
+open8,Oroscopo,2026-12-02T06:10:00+01:00,0.0,0.0,matched
+open8,Meteo,2026-12-02T06:15:00+01:00,0.0,0.0,matched
+open8,Traffico,2026-12-02T06:20:00+01:00,0.0,0.0,matched
+open8,Oroscopo,2026-12-02T06:25:00+01:00,0.0,0.0,matched
+open8,Meteo,2026-12-02T06:30:00+01:00,0.0,0.0,matched
+open8,Traffico,2026-12-02T06:35:00+01:00,0.0,0.0,matched
+open8,Oroscopo,2026-12-02T06:40:00+01:00,0.0,0.0,matched
+open8,Meteo,2026-12-02T06:45:00+01:00,0.0,0.0,matched
+open8,Traffico,2026-12-02T06:50:00+01:00,0.0,0.0,matched
+open8,Oroscopo,2026-12-02T06:55:00+01:00,0.0,0.0,matched
+open8,Omnibus News,2026-12-02T07:00:00+01:00,,,unmatched
+open8,TG La7 ore 7.40,2026-12-02T07:40:00+01:00,,,unmatched
+open8,Omnibus Meteo,2026-12-02T07:55:00+01:00,0.0,0.0,matched
+open8,Omnibus La7,2026-12-02T08:00:00+01:00,,,unmatched
+open8,Coffee Break,2026-12-02T09:40:00+01:00,0.0,0.0,matched
+open8,L'aria che tira,2026-12-02T11:00:00+01:00,0.0,0.0,matched
+open8,TG La7 ore 13.30,2026-12-02T13:30:00+01:00,,,unmatched
+open8,"Tagada', tutto quanto fa politica",2026-12-02T14:15:00+01:00,0.0,-5.0,matched
+open8,Taga Focus,2026-12-02T16:40:00+01:00,-5.0,-5.0,matched
+open8,La torre di Babele Doc,2026-12-02T17:30:00+01:00,,,unmatched
+open8,Ignoto X: dentro e oltre le storie di...,2026-12-02T18:30:00+01:00,,,unmatched
+open8,TG La7 ore 20,2026-12-02T20:00:00+01:00,,,unmatched
+open8,Otto e mezzo,2026-12-02T20:35:00+01:00,5.0,5.0,matched
+open8,Una giornata particolare,2026-12-02T21:15:00+01:00,5.0,-20.0,matched
+open8,L'Europa vista dall'alto,2026-12-02T23:40:00+01:00,-20.0,-30.0,matched
+open8,Omnibus,2026-12-02T07:00:00+01:00,,,alternative-only
+open8,TG La7 Edizione Delle 7.30,2026-12-02T07:40:00+01:00,,,alternative-only
+open8,Omnibus,2026-12-02T08:00:00+01:00,,,alternative-only
+open8,TG La7 Edizione Delle 13.30,2026-12-02T13:30:00+01:00,,,alternative-only
+open8,Citta' in pericolo,2026-12-02T17:25:00+01:00,,,alternative-only
+open8,IGNOTO X - Dentro e oltre le storie di cronaca,2026-12-02T18:25:00+01:00,,,alternative-only
+open8,TG La7 Edizione Delle 20.00,2026-12-02T20:00:00+01:00,,,alternative-only
+tvit,diMartedi',2026-12-01T21:15:00+01:00,,,unmatched
+tvit,TG La7 Notte,2026-12-02T01:00:00+01:00,0.0,0.0,matched
+tvit,Otto e mezzo,2026-12-02T01:10:00+01:00,,,unmatched
+tvit,Camera con vista,2026-12-02T01:50:00+01:00,,,unmatched
+tvit,La torre di Babele Doc,2026-12-02T02:15:00+01:00,,,unmatched
+tvit,L'aria che tira,2026-12-02T03:15:00+01:00,,,unmatched
+tvit,"Tagada', tutto quanto fa politica",2026-12-02T05:15:00+01:00,,,unmatched
+tvit,Meteo,2026-12-02T06:00:00+01:00,0.0,0.0,matched
+tvit,Traffico,2026-12-02T06:05:00+01:00,0.0,0.0,matched
+tvit,Oroscopo,2026-12-02T06:10:00+01:00,0.0,0.0,matched
+tvit,Meteo,2026-12-02T06:15:00+01:00,0.0,0.0,matched
+tvit,Traffico,2026-12-02T06:20:00+01:00,0.0,0.0,matched
+tvit,Oroscopo,2026-12-02T06:25:00+01:00,0.0,0.0,matched
+tvit,Meteo,2026-12-02T06:30:00+01:00,0.0,0.0,matched
+tvit,Traffico,2026-12-02T06:35:00+01:00,0.0,0.0,matched
+tvit,Oroscopo,2026-12-02T06:40:00+01:00,0.0,0.0,matched
+tvit,Meteo,2026-12-02T06:45:00+01:00,0.0,0.0,matched
+tvit,Traffico,2026-12-02T06:50:00+01:00,0.0,0.0,matched
+tvit,Oroscopo,2026-12-02T06:55:00+01:00,0.0,0.0,matched
+tvit,Omnibus News,2026-12-02T07:00:00+01:00,,,unmatched
+tvit,TG La7 ore 7.40,2026-12-02T07:40:00+01:00,0.0,0.0,matched
+tvit,Omnibus Meteo,2026-12-02T07:55:00+01:00,0.0,0.0,matched
+tvit,Omnibus La7,2026-12-02T08:00:00+01:00,,,unmatched
+tvit,Coffee Break,2026-12-02T09:40:00+01:00,,,unmatched
+tvit,L'aria che tira,2026-12-02T11:00:00+01:00,,,unmatched
+tvit,TG La7 ore 13.30,2026-12-02T13:30:00+01:00,0.0,0.0,matched
+tvit,"Tagada', tutto quanto fa politica",2026-12-02T14:15:00+01:00,,,unmatched
+tvit,Taga Focus,2026-12-02T16:40:00+01:00,,,unmatched
+tvit,La torre di Babele Doc,2026-12-02T17:30:00+01:00,,,unmatched
+tvit,Ignoto X: dentro e oltre le storie di...,2026-12-02T18:30:00+01:00,,,unmatched
+tvit,TG La7 ore 20,2026-12-02T20:00:00+01:00,,,unmatched
+tvit,Otto e mezzo,2026-12-02T20:35:00+01:00,,,unmatched
+tvit,Una giornata particolare,2026-12-02T21:15:00+01:00,,,unmatched
+tvit,L'Europa vista dall'alto,2026-12-02T23:40:00+01:00,,,unmatched
+tvit,Otto e mezzo (St. 26 - Ep. 56),2026-12-02T01:10:00+01:00,,,alternative-only
+tvit,Camera con vista (St. 7 - Ep. 48),2026-12-02T01:50:00+01:00,,,alternative-only
+tvit,La torre di Babele Doc (St. 1 - Ep. 88),2026-12-02T02:15:00+01:00,,,alternative-only
+tvit,L'aria che tira (St. 19 - Ep. 61),2026-12-02T03:15:00+01:00,,,alternative-only
+tvit,"Tagada', tutto quanto fa politica (St. 12 - Ep. 62)",2026-12-02T05:15:00+01:00,,,alternative-only
+tvit,Omnibus News (St. 27 - Ep. 86),2026-12-02T07:00:00+01:00,,,alternative-only
+tvit,Omnibus La7 (St. 27 - Ep. 86),2026-12-02T08:00:00+01:00,,,alternative-only
+tvit,Coffee Break (St. 17 - Ep. 62),2026-12-02T09:40:00+01:00,,,alternative-only
+tvit,L'aria che tira (St. 19 - Ep. 62),2026-12-02T11:00:00+01:00,,,alternative-only
+tvit,"Tagada', tutto quanto fa politica (St. 12 - Ep. 62)",2026-12-02T14:15:00+01:00,,,alternative-only
+tvit,Taga Focus (St. 12 - Ep. 62),2026-12-02T16:40:00+01:00,,,alternative-only
+tvit,La torre di Babele Doc (St. 2 - Ep. 44),2026-12-02T17:30:00+01:00,,,alternative-only
+tvit,Ignoto X: dentro e oltre le storie di cronaca (St. 2 - Ep. 62),2026-12-02T18:30:00+01:00,,,alternative-only
+tvit,TG La7 ore 20 (St. 2026 - Ep. 336),2026-12-02T20:00:00+01:00,,,alternative-only
+tvit,Otto e mezzo (St. 26 - Ep. 57),2026-12-02T20:35:00+01:00,,,alternative-only
+tvit,Una giornata particolare (St. 5 - Ep. 10),2026-12-02T21:15:00+01:00,,,alternative-only
+tvit,L'Europa vista dall'alto (St. 1 - Ep. 5),2026-12-02T23:40:00+01:00,,,alternative-only

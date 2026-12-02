@@ -130,8 +130,21 @@ function nowNext(guide, channel, now = Date.now()) {
 }
 
 async function refresh({ url, cachePath, fetchImpl = fetch }) {
-  if (new URL(url).protocol !== 'https:') throw new Error('EPG requires HTTPS');
-  const response = await fetchImpl(url, { signal: AbortSignal.timeout(30000), redirect: 'error' });
+  const signal = AbortSignal.timeout(30000);
+  let response;
+  for (let redirects = 0; ; redirects++) {
+    const target = new URL(url);
+    if (target.protocol !== 'https:' || target.username || target.password) {
+      throw new Error('EPG requires HTTPS without credentials');
+    }
+    response = await fetchImpl(target.href, { signal, redirect: 'manual' });
+    if (![301, 302, 303, 307, 308].includes(response.status)) break;
+    const location = response.headers.get('location');
+    await response.body?.cancel();
+    if (!location) throw new Error('EPG redirect missing Location');
+    if (redirects >= 5) throw new Error('EPG redirect limit exceeded');
+    url = new URL(location, target).href;
+  }
   if (!response.ok) throw new Error(`EPG HTTP ${response.status}`);
   const chunks = []; let size = 0;
   for await (const chunk of response.body) {

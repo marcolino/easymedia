@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { summarize } = require('../src/tray-recordings');
+const { summarize, formatCounts } = require('../src/tray-recordings');
 
 test('tray counts, new status and HTTP errors', () => {
   const result = summarize([
@@ -23,4 +23,26 @@ test('HTTP error formats are recognized', () => {
     const result = summarize([{ id: 'x', status: 'failed', error }], new Set());
     assert.equal(result.entries[0].httpStatus, '403');
   }
+});
+
+test('scheduled count excludes cancelled and deleted recordings', () => {
+  const result = summarize([
+    { id: 'a', status: 'pending' },
+    { id: 'b', status: 'pending' },
+    { id: 'c', status: 'cancelled' },
+    { id: 'd', status: 'deleted' }
+  ], new Set());
+  assert.equal(result.pending, 2);
+  assert.equal(result.active, 0);
+  assert.equal(result.completed, 0);
+  assert.equal(result.failed, 0);
+});
+
+test('native tray labels place counts before category names without padding', () => {
+  assert.deepEqual(formatCounts([
+    { icon: '◷', label: 'Programmate', count: 123 },
+    { icon: '●', label: 'In corso', count: 2 },
+    { icon: '✓', label: 'Completate', count: 10 },
+    { icon: '×', label: 'Non riuscite', count: 0 }
+  ]), ['◷  123 Programmate', '●  2 In corso', '✓  10 Completate', '×  0 Non riuscite']);
 });

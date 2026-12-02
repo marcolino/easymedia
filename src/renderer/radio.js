@@ -53,6 +53,7 @@
 
   function status(text) {
     $('status').textContent = text;
+    $('status').classList.toggle('offline-error', text === t('No network connection'));
   }
 
   function stop() {
@@ -83,9 +84,22 @@
       audio.crossOrigin = 'anonymous';
 
     status(t('Connecting to radio station...'));
-    const fail = () => {
+    api.networkStatus().then(network => {
+      if (token === generation && audio.paused && network === 'offline') {
+        status(t('No network connection'));
+      }
+    }).catch(console.error);
+    const fail = async () => {
       if (token !== generation || !wanted)
         return;
+      const network = await api.networkStatus();
+      if (token !== generation || !wanted) return;
+      if (network === 'offline') {
+        status(t('No network connection'));
+        clearTimeout(retry);
+        retry = setTimeout(start, 5000);
+        return;
+      }
       if (cors) {
         cors = false;
         start();

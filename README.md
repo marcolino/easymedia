@@ -5,6 +5,7 @@
 <p align="center"><a href="https://github.com/marcolino/easymedia/releases"><strong>Download</strong></a> · <a href="https://marcolino.github.io/easymedia/">Website</a> · <a href="https://marcolino.github.io/easymedia/it/">Italiano</a> · <a href="docs/user-guide.md">User guide</a></p>
 <p align="center"><a href="https://github.com/marcolino/easymedia/releases"><img alt="Release" src="https://img.shields.io/github/v/release/marcolino/easymedia"></a> <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-blue"></a>
 <a href="https://github.com/marcolino/easymedia/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/marcolino/easymedia/total?color=blue"></a> <a href="https://github.com/marcolino/easymedia/actions/workflows/build-release.yml"><img alt="Build status" src="https://github.com/marcolino/easymedia/actions/workflows/build-release.yml/badge.svg"></a> </p>
+<p align="center"> <img src="docs/assets/screenshots/home.png" alt="EasyMedia main interface" _width="900"> </p>
 
 ## Everything in one place
 
@@ -21,11 +22,11 @@ EasyMedia brings live television, internet radio and official streaming websites
 
 Visit [GitHub Releases](https://github.com/marcolino/easymedia/releases) for available installers and checksums.
 
-| Platform | Packages | Status |
-|---|---|---|
-| Linux x64 | DEB, AppImage | Ubuntu development tested |
-| Windows x64 | EXE installer | Build verified; 1.2 runtime verification pending |
-| macOS Intel / Apple Silicon | DMG, ZIP | Experimental; unsigned, not notarized; runtime unverified |
+| Platform                    | Packages      | Status                                                    |
+| --------------------------- | ------------- | --------------------------------------------------------- |
+| Linux x64                   | DEB, AppImage | Ubuntu development tested                                 |
+| Windows x64                 | EXE installer | Build verified; 1.2 runtime verification pending          |
+| macOS Intel / Apple Silicon | DMG, ZIP      | Experimental; unsigned, not notarized; runtime unverified |
 
 On Ubuntu/Debian, install the downloaded DEB (substitute its actual filename):
 
@@ -34,6 +35,16 @@ sudo apt install ./easymedia_1.2.0_amd64.deb
 ```
 
 Windows users can run the downloaded installer. See the [user guide](docs/user-guide.md) for controls, settings and platform notes.
+
+## Screenshots
+
+### Electronic Programme Guide
+
+![Electronic Programme Guide](docs/assets/screenshots/epg.png)
+
+### Recording management
+
+![Recording management](docs/assets/screenshots/recordings.png)
 
 ## What to know
 

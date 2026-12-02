@@ -152,6 +152,10 @@
   "Recording unavailable": "Registrazione non disponibile",
   "Go to recordings": "Vai alle registrazioni",
   "Recordings": "Registrazioni",
+  "Scheduled recordings": "Programmate",
+  "Ongoing recordings": "In corso",
+  "Completed recordings": "Completate",
+  "Failed recordings": "Non riuscite",
   "Recordings ({active} ongoing, {completed} completed, {failed} failed)": "Registrazioni ({active} in corso, {completed} completate, {failed} non riuscite)",
   "Recurring rules": "Registrazioni ricorrenti",
   "Refresh programme guide": "Aggiorna guida TV",
@@ -203,5 +207,15 @@
   "Web": "Web",
   "{name} — channel {number}": "{name} — canale {number}",
   "Recording stream warning": "Avviso stream di registrazione",
-  "Recording requested. The stream may be unavailable; check the recording status later.": "Registrazione richiesta. Lo stream potrebbe non essere disponibile; controllare lo stato della registrazione più tardi."
+  "Recording requested. The stream may be unavailable; check the recording status later.": "Registrazione richiesta. Lo stream potrebbe non essere disponibile; controllare lo stato della registrazione più tardi.",
+  "Internet connection available": "Connessione Internet disponibile",
+  "Checking connection...": "Verifica della connessione…",
+  "No Internet connection": "Connessione Internet assente",
+  "Network connection available": "Connessione di rete disponibile",
+  "No network connection": "Connessione di rete assente",
+  "Internet access verified": "Accesso a Internet verificato",
+  "Internet access could not be verified": "Impossibile verificare l’accesso a Internet",
+  "Click to check Internet access": "Clicca per verificare l’accesso a Internet",
+  "Last Internet check: {time}": "Ultima verifica Internet: {time}",
+  "Delete now": "Elimina subito"
 }

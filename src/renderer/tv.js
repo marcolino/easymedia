@@ -93,8 +93,12 @@
         }
       }, 2500);
   }
-  for (const event of ['pointermove', 'pointerdown', 'keydown', 'focusin'])
-    document.addEventListener(event, reveal);
+  const acceptPointer = createPointerFilter();
+  for (const event of ['pointermove', 'pointerdown', 'wheel', 'keydown', 'focusin']) {
+    document.addEventListener(event, input => {
+      if (acceptPointer(input, document.body.classList.contains('idle') || $('overlay').classList.contains('hidden'))) reveal();
+    });
+  }
 
   function stop() {
     clearBuffering();
@@ -109,7 +113,7 @@
     video.load();
   }
 
-  function fail(reason) {
+  async function fail(reason) {
     if (failed)
       return;
     rememberFrame();
@@ -117,6 +121,17 @@
     showLoading();
     console.warn('Direct TV:', reason);
     stop();
+    const token = generation;
+    const network = await api.networkStatus();
+    if (token !== generation) return;
+    if (network === 'offline') {
+      spinner.hidden = true;
+      $('status').classList.add('offline-error');
+      $('status').textContent = t('No network connection');
+      $('web').disabled = $('retry').disabled = false;
+      reveal();
+      return;
+    }
     $('status').textContent = t('Reconnecting...');
     reveal();
     if (attempts++ < 2) {
@@ -138,7 +153,7 @@
     $('web').disabled = $('retry').disabled = false;
   }
 
-  function start() {
+  async function start() {
     stop();
     failed = false;
     connecting = true;
@@ -146,9 +161,22 @@
     $('web').disabled = $('retry').disabled = true;
     lastProgress = Date.now();
     lastTime = -1;
+    $('status').classList.remove('offline-error');
     $('status').textContent = t('Connecting to TV channel...');
     reveal();
     const token = generation;
+    const network = await api.networkStatus().catch(() => navigator.onLine ? 'online' : 'offline');
+    if (token !== generation) return;
+    if (network === 'offline' || !navigator.onLine) {
+      failed = true;
+      connecting = false;
+      spinner.hidden = true;
+      $('status').textContent = t('No network connection');
+      $('status').classList.add('offline-error');
+      $('web').disabled = $('retry').disabled = false;
+      return;
+    }
+    $('status').classList.remove('offline-error');
     if (!window.Hls?.isSupported()) {
       fail('HLS/MSE unavailable');
       return;
