@@ -236,3 +236,96 @@
 #epg-guide .recording-delete-toasts .undo-toast > span { flex: 1; }
 #epg-guide .recording-delete-progress { position: absolute; bottom: 0; left: 0; height: 3px; }
 #epg-guide .recording-delete-fill { background: #75d6a0; }
+
+/* Guide-only controls occupy a separate row, never the recordings toolbar. */
+#epg-guide .guide-view-actions {
+  display: flex;
+  flex: none;
+  justify-content: flex-end;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0 0 4px;
+}
+#epg-guide .guide-view-actions .guide-action-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 38px;
+  box-sizing: border-box;
+  padding: 6px 12px;
+  border: 1px solid var(--em-525c6f, #525c6f);
+  border-radius: 6px;
+  background: var(--em-28313f, #28313f);
+  color: var(--em-text, #fff);
+  font-size: 17px;
+  cursor: pointer;
+}
+#epg-guide .guide-view-actions .guide-action-button:hover,
+#epg-guide .guide-date-control:hover .guide-action-button {
+  background: var(--em-34445c, #34445c);
+}
+#epg-guide .guide-view-actions .guide-date-control {
+  width: auto;
+  height: auto;
+}
+#epg-guide .guide-view-actions .guide-action-button:focus-visible {
+  outline: 3px solid var(--em-79a7ed, #79a7ed);
+  outline-offset: 2px;
+}
+
+/* Compact recording rows: only the description may wrap. */
+#epg-guide .recordings-panel .compact-recording {
+  display: grid;
+  grid-template-columns: minmax(110px, 15ch) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+}
+#epg-guide .compact-recording .recording-actions { flex-wrap: nowrap; gap: 6px; margin: 0; white-space: nowrap; }
+#epg-guide .compact-recording .recording-description { text-align: left; font-size: .92em; line-height: 1.15; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+#epg-guide .recording-status-column { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; }
+#epg-guide .recording-status-column .recording-status { padding: 4px; font-size: .85em; white-space: normal; }
+#epg-guide .viewed-progress { display: block; width: 75%; height: 6px; background: var(--em-465063, #465063); border-radius: 4px; overflow: hidden; }
+#epg-guide .viewed-fill { display: block; height: 100%; background: #d5a142; }
+#epg-guide .viewed-progress[data-watched="true"] .viewed-fill { background: #429b65; }
+
+.recording-summary { display: grid; grid-template-columns: 1fr auto; gap: 5px 20px; }
+.recording-summary dd { margin: 0; text-align: right; }
+
+/* RC7 recording rows and modal spacing. */
+#epg-guide .recordings-panel .compact-recording { font-family: inherit; padding: 10px 0; }
+#epg-guide .compact-recording .recording-description { display: block; min-width: 0; }
+#epg-guide .recording-title { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+#epg-guide .recording-timing { font-size: .82em; opacity: .8; margin-top: 3px; }
+#epg-guide .compact-recording .recording-actions button { min-width: 36px; }
+.recording-extra-dialog { padding: 20px; border: 1px solid var(--em-465063, #465063); border-radius: 10px; max-width: min(760px, 90vw); background: var(--em-202631, #202631); color: var(--em-text, #e5e9f1); }
+.recording-extra-dialog h3 { margin: 0 0 14px; }
+.recording-extra-dialog::backdrop { background: #0008; }
+.recording-date-fields { display: flex; flex-wrap: wrap; gap: 16px; }
+.recording-date-fields label { display: flex; flex-direction: column; gap: 6px; }
+.recording-extra-dialog input, .recording-extra-dialog button { font: inherit; padding: 7px 12px; border: 1px solid var(--em-465063, #465063); border-radius: 5px; background: var(--em-28313f, #28313f); color: inherit; }
+.recording-dialog-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px; }
+.recording-extra-dialog .recording-diagnostic { padding: 12px; border: 1px solid var(--em-465063, #465063); border-radius: 6px; max-height: 45vh; }
+
+/* RC10 recording status layout */
+#epg-guide .recording-section { margin-top: 30px; }
+.recording-heading-icon { margin-right: .55em; color: inherit; }
+#epg-guide .recording-duration { align-self: stretch; text-align: right; font-size: .78em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+#epg-guide .capture-progress { width: 100%; height: 5px; background: var(--em-465063, #465063); border-radius: 4px; overflow: hidden; }
+#epg-guide .capture-progress[hidden] { display: none; }
+#epg-guide .capture-fill { display: block; height: 100%; background: #429b65; }
+#epg-guide .recordings-panel .compact-recording { grid-template-columns: minmax(125px, 17ch) minmax(0, 1fr) auto; }
+
+/* RC11: accessible disabled actions and distinct recording groups. */
+#epg-guide .programme-recording-actions button:disabled { opacity: .38; cursor: not-allowed; box-shadow: none; }
+#epg-guide .programme-recording-actions button:disabled:hover { background: var(--em-303948, #303948); }
+#epg-guide .recording-group { margin: 14px 0; padding: 14px 16px; border-radius: 8px; background: color-mix(in srgb, var(--em-151922, #151922) 94%, var(--em-text, #fff)); }
+#epg-guide .recording-group:nth-of-type(even) { background: color-mix(in srgb, var(--em-151922, #151922) 97%, #000); }
+:root[data-theme="light"] #epg-guide .recording-group:nth-of-type(even) { background: color-mix(in srgb, var(--em-151922, #151922) 98%, #fff); }
+@media (prefers-color-scheme: light) {
+  :root[data-theme="system"] #epg-guide .recording-group:nth-of-type(even) { background: color-mix(in srgb, var(--em-151922, #151922) 98%, #fff); }
+}
+#epg-guide .recording-group .recording-section { margin: 0 0 10px; }
+#epg-guide .recording-group-header { display: flex; align-items: baseline; flex-wrap: wrap; gap: 12px; }
+#epg-guide .recording-group-header .recording-folder-inline { font-size: .75em; padding: 4px 8px; }
+#epg-guide .guide-header .view-close-button { font-size: 30px; color: var(--em-e68b8b, #e68b8b); }

@@ -1070,3 +1070,148 @@ body > .media-header {
 #network-status svg { display: block; width: 24px; height: 24px; flex: none; margin: 0; }
 #network-status[data-state="checking"] svg { animation: network-spin .8s linear infinite; }
 @keyframes network-spin { to { transform: rotate(360deg); } }
+
+/* Compact shared navigation: current page is disabled, not dimmed. */
+.media-header, #epg-guide .media-header { grid-template-columns: auto minmax(0, 1fr); align-items: center; }
+.media-header #subtitle, #epg-guide .media-page-title { display: none; }
+.media-header .header-actions, #epg-guide .media-header .header-actions { grid-column: auto; gap: 8px; flex-wrap: nowrap; }
+.view-navigation { display: flex; align-items: center; justify-content: flex-end; gap: 4px; white-space: nowrap; }
+.view-nav-button, #epg-guide .view-navigation .view-nav-button:not(.guide-programme) {
+  display: inline-flex; align-items: center; gap: 5px; padding: 6px 8px;
+  border: 0; border-radius: 6px; background: transparent; color: inherit;
+  font-size: 17px; font-weight: 600; line-height: 1.2; box-shadow: none; cursor: pointer; min-height: 38px; box-sizing: border-box;
+}
+.view-nav-button:hover, #epg-guide .view-navigation .view-nav-button:not(.guide-programme):hover { background: #4d7dde22; }
+.view-nav-button:disabled, #epg-guide .view-navigation .view-nav-button:disabled:not(.guide-programme) {
+  opacity: 1; cursor: default; background: var(--nav-active-bg, #604b25); box-shadow: inset 0 0 0 1px var(--nav-active-border, #c99a45), inset 0 0 14px var(--nav-active-glow, #eab94b40); color: var(--nav-active-text, #ffe1a0);
+}
+.view-nav-button:focus-visible { outline: 2px solid #4d7dde; outline-offset: 1px; }
+.media-header .current-clock, #epg-guide .media-header .current-clock { margin-right: 0; }
+/* Keep toolbar labels visible at normal window sizes. */
+.clock-date { white-space: nowrap; }
+.media-header .current-clock { gap: 6px; }
+.view-nav-icon { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; font-size: 21px; flex: none; }
+.view-nav-icon svg { width: 20px; height: 20px; }
+.view-nav-short { display: none; }
+#network-status { margin-left: 12px; }
+#epg-guide .guide-date-control { margin-left: 12px; }
+:root[data-theme="light"] {
+  --nav-active-bg: #f2d69a;
+  --nav-active-border: #b38331;
+  --nav-active-glow: #c58b3035;
+  --nav-active-text: #694400;
+}
+@media (prefers-color-scheme: light) {
+  :root[data-theme="system"] {
+    --nav-active-bg: #f2d69a;
+    --nav-active-border: #b38331;
+    --nav-active-glow: #c58b3035;
+    --nav-active-text: #694400;
+  }
+}
+@media (max-width: 1250px) {
+  .view-nav-label { display: none; }
+  .view-nav-short { display: inline; }
+  .media-header .header-actions, #epg-guide .media-header .header-actions { gap: 6px; }
+}
+@media (max-width: 1050px) {
+  .media-header .media-brand div { display: none; }
+  .view-nav-button, #epg-guide .view-navigation .view-nav-button:not(.guide-programme) { padding: 5px 6px; }
+}
+@media (max-width: 900px) {
+  .clock-date { display: none; }
+  .view-navigation { gap: 2px; }
+}
+@media (max-width: 760px) {
+  .media-header .media-brand img { width: 30px; height: 30px; }
+  .media-header, #epg-guide .media-header { grid-template-columns: auto minmax(0, 1fr); }
+  .view-nav-icon { display: none; }
+  .media-header .header-actions, #epg-guide .media-header .header-actions { gap: 4px; }
+  #network-status, #epg-guide .guide-date-control { margin-left: 5px; }
+}
+
+/* TV-friendly toolbar: visible controls, distinct current view and focus. */
+.view-nav-button, #epg-guide .view-navigation .view-nav-button:not(.guide-programme) {
+  background: var(--em-28313f, #28313f);
+  border: 1px solid var(--em-465063, #465063);
+}
+.view-nav-button:disabled, #epg-guide .view-navigation .view-nav-button:disabled:not(.guide-programme) {
+  background: var(--nav-active-bg, #604b25);
+  border-color: var(--nav-active-border, #c99a45);
+}
+.view-nav-button:focus-visible { outline: 3px solid var(--em-79a7ed, #79a7ed); outline-offset: 2px; }
+.media-header .view-navigation { margin-right: 16px; }
+.media-header .header-actions, #epg-guide .media-header .header-actions {
+  min-width: 0; max-width: 100%; justify-content: flex-end; flex-wrap: wrap;
+}
+.media-header .media-brand { display: flex; flex: none; }
+.media-header .header-button, #epg-guide .guide-header .header-button { flex: none; }
+.network-status-mirror svg { width: 24px; height: 24px; display: block; }
+.network-status-mirror[data-state="checking"] svg { animation: network-spin .8s linear infinite; }
+#epg-guide .guide-header .network-status[data-state="online"], #epg-guide .guide-header .network-status[data-state="verified"] { color: #429b65; }
+#epg-guide .guide-header .network-status[data-state="checking"], #epg-guide .guide-header .network-status[data-state="unreachable"] { color: #d5a142; }
+#epg-guide .guide-header .network-status[data-state="offline"] { color: #db6464; }
+#epg-guide .guide-date-control { margin-left: 0; flex: none; }
+#settings-page .language-row select { font-size: 13px; padding: 4px 7px; }
+#settings-page .language-row { margin: 8px 0; }
+#settings-page .settings-toolbar:not(:has(button:not([hidden]))) { display: none; }
+@media (max-width: 760px) {
+  body > .media-header { padding: 8px; }
+  .media-header .view-navigation { margin-right: 8px; flex-wrap: wrap; white-space: normal; }
+  .media-header .header-actions, #epg-guide .media-header .header-actions { gap: 5px; }
+}
+
+/* Keep the same status order and spacing in every main view. */
+.media-header .current-clock, #epg-guide .media-header .current-clock {
+  margin: 0;
+  gap: 6px;
+}
+.media-header .network-status, #epg-guide .media-header .network-status {
+  margin-left: 12px;
+}
+@media (max-width: 760px) {
+  .media-header .network-status, #epg-guide .media-header .network-status {
+    margin-left: 5px;
+  }
+}
+
+.view-nav-button:disabled, #epg-guide .view-navigation .view-nav-button:disabled:not(.guide-programme) {
+  background: var(--em-28313f, #28313f); color: inherit; box-shadow: none; border: 2px solid var(--nav-active-border, #c99a45);
+}
+.media-header .network-status, #epg-guide .media-header .network-status { height: 38px; min-height: 38px; box-sizing: border-box; }
+.general-selects { display: grid; grid-template-columns: max-content max-content; column-gap: 18px; row-gap: 8px; align-items: center; }
+#settings-page .general-selects .language-row { display: contents; }
+#settings-page .general-selects select { font-size: 11px; height: 26px; padding: 0 4px; width: auto; }
+.viewed-progress { color: #d5a142; white-space: nowrap; }
+.viewed-progress[data-watched="true"] { color: #429b65; }
+.bulk-recording-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.recording-diagnostic { white-space: pre-wrap; overflow-wrap: anywhere; max-width: 70vw; max-height: 60vh; overflow: auto; }
+
+.viewed-progress { display: inline-flex; align-items: center; gap: 5px; }
+.viewed-progress svg { width: 18px; height: 18px; }
+
+/* Current view is the sole highlighted navigation button. */
+.view-navigation .view-nav-button:focus, #epg-guide .view-navigation .view-nav-button:focus { outline: none; box-shadow: none; }
+#settings-page h3 { font-weight: 750; }
+#settings-page .language-row label { font-weight: 500; }
+#settings-page .settings-description { font-weight: 400; }
+
+#settings-page h3 { font-size: 1.15rem; font-weight: 750; }
+#settings-page label, #settings-page .language-row label, #settings-page .settings-description { font-size: .85rem; font-weight: 400; }
+
+.schedule-record-icon { position: relative; }
+.schedule-record-icon::after { content: ""; position: absolute; width: 6px; height: 6px; border-radius: 50%; background: #ef5555; right: -2px; bottom: 0; }
+
+/* RC11 keyboard focus: gold, only for keyboard navigation. */
+.view-close-button { font-size: 30px; }
+body button:focus-visible, body input:focus-visible, body select:focus-visible, body summary:focus-visible, body textarea:focus-visible,
+#epg-guide button:focus-visible, #epg-guide .view-navigation .view-nav-button:focus-visible,
+.view-navigation .view-nav-button:focus-visible { outline: 2px solid var(--nav-active-border, #c99a45); outline-offset: 2px; }
+.remote-settings { display: flex; align-items: center; gap: 14px; margin: 10px 0; }
+#remote-key { font-family: monospace; font-weight: 600; }
+.remote-reference { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; align-items: center; font-size: .85rem; }
+.remote-reference kbd { color: inherit; }
+
+/* Keep the active and inactive navigation boxes the same size. */
+.view-nav-button, #epg-guide .view-navigation .view-nav-button:not(.guide-programme) { border-width: 2px; }
+@media (max-width: 760px) { #epg-guide { padding: 8px; } }

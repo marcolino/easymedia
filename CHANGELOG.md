@@ -1,4 +1,76 @@
+## 1.2.2-RC11 (preview)
+
+- Preserve guide programme selection and restore recording actions on navigation; dim unavailable live actions.
+- Consistent rightmost close/power control; grouped recordings and inline recording folder action.
+- Initial keyboard/remote navigation and native playback controls; settings key tester; bilingual remote configuration page.
+- Existing LA7 compatibility, recording engine and power management unchanged.
+- RAI recording remains disabled in this release; evaluate authorized alternatives separately.
+
 # Changelog
+
+## 1.2.2 (RC10)
+
+- Move recording durations and capture progress into status column; retain viewing progress.
+- Add Watch now and live-only immediate recording in guide; refresh recording state across views.
+- Add direct playback recording controls and startup preference.
+- Inhibit automatic sleep while recording or playing.
+- Document planned remote mapping.
+
+## 1.2.2 (RC9)
+
+- Scope LA7 HLS compatibility to the exact factory stream and HTTPS protocols.
+- Add immediate recording, automatic stop preference and elapsed duration.
+- Fix shutdown argument handling and add interruption coverage.
+
+
+## 1.2.2 (RC8)
+
+- Record sanitized rejected HLS hostname and extension, without changing security restrictions.
+- Retain integrity sample diagnostics and summarize repeated recovery errors.
+- Use bounded completion tolerance and recognize scheduled graceful stops.
+- Remove redundant segments after verified joining; preserve failed joins.
+- Shorten Italian recording labels and display localized duration as H:MM:SS.
+
+## 1.2.2 (RC7)
+
+- Recover from prolonged stalls and premature termination with bounded-frequency retries until the scheduled end. Preserve original segments and attempt validated stream-copy joining.
+- Allow partially damaged media when a fallback video decode succeeds.
+- Restore two-line recording descriptions, compact action icons, and improve recording dialogs and Settings typography.
+
+## 1.2.2 (RC6)
+
+- Monitor FFmpeg media progress and persist stall and duration diagnostics without restarting active streams.
+- Use fixed 5/10 minute margins for new recordings, compact recording rows and clickable status details.
+- Refine settings typography and navigation focus; localize new recording labels.
+
+## 1.2.2 (RC5)
+
+- Add persistent recording diagnostics, bounded startup retries, configurable margins and graceful interruption on exit.
+- Track actual played intervals, show viewing percentages and support batch deletion with undo.
+- Sort recordings chronologically, centre the guide on opening and refine toolbar and settings controls.
+
+## 1.2.2 (RC4)
+
+- Move labelled programme guide actions to a separate right-aligned row; keep date, time and network status in the same order across views.
+- Use a tightly cropped dedicated tray icon instead of the padded application icon.
+
+## 1.2.2 (RC3)
+
+- Keep the logo visible, give navigation buttons subtle backgrounds, separate status controls, and show shared network status in guide and recordings.
+- Move guide clock after its actions, distinguish the programme date icon, and compact general settings selectors.
+
+## 1.2.2 (RC2)
+
+- Enlarge navigation controls, retain abbreviated labels in smaller windows, highlight the active view in gold/amber and frame date and time separately.
+- Place navigation before status/action controls and use an outlined video icon for recordings.
+
+## 1.2.2 (RC1)
+
+- Record standard MP4 with automatic AAC framing and faststart; retain stream copying.
+- Validate short decoded audio/video samples before marking new recordings complete; check unexpected FFmpeg exits.
+- Refresh recording state after stream checks and preserve recording ownership when navigating.
+- Add compact shared navigation for Home, TV Guide, Recordings and Settings; highlight the current view without dimming it.
+- Display a compact localized date before the clock when space permits, replacing the date tooltip.
 
 ## 1.2.1
 

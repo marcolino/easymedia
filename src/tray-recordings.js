@@ -6,13 +6,14 @@ const statusKeys = {
   completed: 'Recording completed',
   partial: 'Partial recording',
   stopped: 'Recording stopped',
+  interrupted: 'Interrupted',
   failed: 'Recording failed',
   missed: 'Recording missed',
   cancelled: 'Recording cancelled'
 };
 
 function summarize(entries, seen) {
-  const completed = ['completed', 'partial', 'stopped'];
+  const completed = ['completed', 'partial', 'stopped', 'interrupted'];
   const failed = ['failed', 'missed'];
   const rows = entries.filter(e => statusKeys[e.status]).map(e => ({
     ...e,

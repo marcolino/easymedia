@@ -128,14 +128,17 @@ function applyLanguage() {
   for (const el of document.querySelectorAll('[data-i18n-title]'))
     tooltip(el, t(el.dataset.i18nTitle));
   document.getElementById('subtitle').textContent = editing ? t('Settings') : '';
-  gear.hidden = editing;
-  power.hidden = editing;
-  document.getElementById('settings-close').hidden = !editing;
-  gear.title = t('Settings') + ' (F2)';
-  document.getElementById('guide-button').title = t('Programme guide') + ' (F4)';
+  gear.hidden = true;
+  power.hidden = false;
+  power.textContent = editing ? '×' : '⏻';
+  power.classList.toggle('view-close-button', editing);
+  renderViewNavigation(document.getElementById("main-navigation"), editing ? "settings" : "home");
+  gear.title = t('Settings') + ' (F4)';
+  document.getElementById('guide-button').title = t('Programme guide') + ' (F2)';
   gear.setAttribute('aria-label', gear.title);
-  power.title = t('Exit EasyTV') + ' (F10)';
+  power.title = editing ? `${t('Close')} (F12 / Esc)` : `${t('Exit EasyTV')} (F12)`;
   power.setAttribute('aria-label', power.title);
+  renderRemoteReference();
   languageSelect.replaceChildren();
   for (const [code, label] of Object.entries(localeData.languages)) {
     const option = element('option', '', label);
@@ -195,6 +198,7 @@ function scheduleFit() {
 
 function channelButton(channel) {
   const b = button('', () => window.easyTV.openChannel(channel.id), 'channel');
+  b.dataset.homeStation = `tv:${channel.id}`;
   b.title = channel.number == null ? channel.name : t('{name} — channel {number}', { name: channel.name, number: channel.number });
   b.setAttribute('aria-label', b.title);
   const logo = radioLogo(channel, 'channel-logo', 'tv');
@@ -282,6 +286,7 @@ function radioLogo(station, className, kind = 'radio') {
 
 function radioButton(station) {
   const b = button('', () => window.easyTV.openRadio(station.id), 'channel');
+  b.dataset.homeStation = `radio:${station.id}`;
   b.title = station.number == null ? station.name : t('{name} — channel {number}', { name: station.name, number: station.number });
   b.setAttribute('aria-label', b.title);
   b.append(radioLogo(station, 'channel-logo'), element('span', 'channel-name', station.name));
@@ -418,6 +423,13 @@ async function searchRadio(next = false) {
     if (generation === searchGeneration)
       search.disabled = more.disabled = false;
   }
+}
+
+let homeSelection = null;
+function focusHomeSelection() {
+  if (home.hidden || document.querySelector('dialog[open]')) return;
+  const tiles = [...home.querySelectorAll('.channel')];
+  (tiles.find(tile => tile.dataset.homeStation === homeSelection) || tiles[0])?.focus();
 }
 
 function renderHome() {
@@ -654,13 +666,15 @@ function updateToolbar() {
   const normalize = value => JSON.stringify({
     language: value.language || 'auto',
     theme: value.theme || 'system',
+    startupView: value.startupView || 'home',
     tvPlayback: Object.entries(value.tvPlayback || {}).sort(),
     favorites: Object.fromEntries(Object.entries(value.favorites).map(([k, v]) => [k, [...v]])),
     groups: value.groups.map(g => ({ ...g, stationIds: [...g.stationIds].sort() }))
   });
   const dirty = normalize(draft) !== normalize(saved);
   back.hidden = !dirty;
-  save.textContent = dirty ? t('Save') : t('Back to TV');
+  save.hidden = !dirty;
+  save.textContent = t('Save');
   save.classList.toggle('clean', !dirty);
   tooltip(save, save.textContent);
   tooltip(back, back.textContent);
@@ -927,7 +941,9 @@ function addGroup(type) {
 }
 
 function openSettings() {
+  window.easyTV.listRecordings().then(value => { document.getElementById("auto-stop-immediate").checked = value.autoStopImmediate !== false; }).catch(() => {});
   draft = structuredClone(saved);
+  document.getElementById('startup-view').value = draft.startupView || 'home';
   groupSnapshots = new Map(draft.groups.map(g => [g.id, structuredClone(g)]));
   document.getElementById("groups-panel").open = false;
   editing = true;
@@ -941,11 +957,12 @@ function openSettings() {
   renderGroups();
   updateToolbar();
   applyLanguage();
-  save.focus();
+  if (!save.hidden) save.focus();
   scheduleFit();
 }
 
 function closeSettings() {
+  endRemoteTest();
   if (saving)
     return;
   clearTimeout(radioTimer);
@@ -962,7 +979,7 @@ function closeSettings() {
   document.getElementById('subtitle').textContent = ''; 
   draft = null;
   applyLanguage();
-  gear.focus();
+  focusHomeSelection();
 }
 
 async function saveSettings() {
@@ -1001,20 +1018,42 @@ async function saveSettings() {
   }
 }
 
-function handleHomeArrows(event) {
-  if (editing || !['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key))
-    return;
-  const target = event.target.closest?.('.channel');
-  if (!target)
-    return;
-  const buttons = [...home.querySelectorAll('.channel')];
-  const index = buttons.indexOf(target);
-  const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -4, ArrowDown: 4 }[event.key];
-  const next = index + step;
-  if (next >= 0 && next < buttons.length) {
-    event.preventDefault();
-    buttons[next].focus();
-  }
+const remoteBindings = [
+  ['↑ / ↓ / ← / →', 'Navigate or adjust volume'], ['Enter', 'Activate selection'],
+  ['Esc / F12', 'Close view or exit'], ['F1', 'Home'], ['F2 / G', 'TV Guide'],
+  ['F3', 'Recordings'], ['F4', 'Settings'], ['PageUp / PageDown', 'Channel up or down'],
+  ['0–9', 'Channel number'], ['L', 'Previous channel'], ['M', 'Mute'],
+  ['I', 'Programme information'], ['R', 'Record now'], ['P / Space', 'Play or pause'], ['S', 'Stop recording'], ['J / K', 'Seek backward or forward']
+];
+let remoteTesting = false;
+function renderRemoteReference() {
+  const host = document.getElementById('remote-reference');
+  host.replaceChildren();
+  for (const [key, label] of remoteBindings) host.append(element('kbd', '', key), element('span', '', t(label)));
+}
+function endRemoteTest() {
+  if (!remoteTesting) return;
+  remoteTesting = false;
+  window.easyTV.setRemoteTest(false);
+  document.getElementById('remote-test').textContent = t('Test remote');
+}
+function setupRemoteTest() {
+  const button = document.getElementById('remote-test');
+  button.onclick = async () => {
+    if (remoteTesting) { endRemoteTest(); return; }
+    if (!await window.easyTV.setRemoteTest(true)) return;
+    remoteTesting = true;
+    button.textContent = t('Finish remote test');
+    button.focus();
+  };
+  button.addEventListener('blur', endRemoteTest);
+  window.addEventListener('blur', endRemoteTest);
+  button.addEventListener('keydown', event => {
+    if (!remoteTesting) return;
+    if (event.key === 'Tab') { endRemoteTest(); return; }
+    event.preventDefault(); event.stopPropagation();
+    document.getElementById('remote-key').textContent = `${event.key} · ${event.code}${event.repeat ? ' · repeat' : ''}`;
+  });
 }
 
 async function initialize() {
@@ -1036,6 +1075,10 @@ async function initialize() {
   document.getElementById('toast-close').onclick = () => notify('');
   saved = preferences;
   localeData = i18n;
+  setupRemoteTest();
+  home.addEventListener('focusin', event => {
+    if (event.target.dataset.homeStation) homeSelection = event.target.dataset.homeStation;
+  });
   appInfo = info;
   const networkButton = document.getElementById('network-status');
   let networkState = navigator.onLine ? 'online' : 'offline';
@@ -1064,6 +1107,7 @@ async function initialize() {
     networkButton.title = [label, t('Click to check Internet access'), lastCheck && t('Last Internet check: {time}', { time: lastCheck.toLocaleTimeString(document.documentElement.lang || undefined) })].filter(Boolean).join('\n');
     networkButton.setAttribute('aria-label', networkButton.title);
     networkButton.setAttribute('aria-busy', String(checking));
+    for (const button of document.querySelectorAll('.network-status-mirror')) syncNetworkButton(button);
   }
   function networkChanged() {
     networkGeneration++;
@@ -1097,6 +1141,11 @@ async function initialize() {
   window.addEventListener('offline', networkChanged);
   new MutationObserver(renderNetwork).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
   renderNetwork();
+  document.getElementById('startup-view').addEventListener('change', event => {
+    if (!editing || saving) return;
+    draft.startupView = event.target.value;
+    updateToolbar();
+  });
   themeSelect.addEventListener('change', () => {
     if (!editing || saving) return;
     draft.theme = themeSelect.value;
@@ -1117,7 +1166,6 @@ async function initialize() {
   document.title = `EasyMedia ${info.version} · build ${info.build}`;
   gear.addEventListener('click', () => editing ? closeSettings() : openSettings());
   back.addEventListener('click', closeSettings);
-  document.getElementById('settings-close').addEventListener('click', closeSettings);
   document.getElementById('add-tv-group').addEventListener('click', () => addGroup('tv'));
   document.getElementById('add-radio-group').addEventListener('click', () => addGroup('radio'));
   save.addEventListener('click', saveSettings);
@@ -1139,6 +1187,13 @@ async function initialize() {
       }
     });
   }
+  document.getElementById('auto-stop-immediate').addEventListener('change', async event => {
+    const input = event.target;
+    input.disabled = true;
+    try { await window.easyTV.setAutoStopImmediate(input.checked); }
+    catch (error) { input.checked = !input.checked; notify(t('Error: {message}', { message: error.message }), 'error'); }
+    finally { input.disabled = false; }
+  });
   document.getElementById('choose-recording-folder').addEventListener('click', async () => {
     try {
       await window.easyTV.chooseRecordingFolder();
@@ -1173,6 +1228,7 @@ async function initialize() {
     }
   });
   power.addEventListener('click', async () => {
+    if (editing) { window.navigateMediaView('home'); return; }
     power.disabled = true;
     try {
       await window.easyTV.requestPowerOff();
@@ -1185,17 +1241,27 @@ async function initialize() {
     }
   });
   document.addEventListener('keydown', event => {
+    if (event.defaultPrevented || document.querySelector('dialog[open]')) return;
     if (editing && event.key === 'Escape') {
       event.preventDefault();
-      closeSettings();
+      window.navigateMediaView('home');
       return;
     }
-    handleHomeArrows(event);
+    if (!editing && !event.repeat && !event.ctrlKey && !event.altKey && !event.metaKey) {
+      if (event.key.toLowerCase() === 'g') { window.navigateMediaView('guide'); event.preventDefault(); return; }
+      if (event.key.toLowerCase() === 'h') { home.querySelector('.channel')?.focus(); event.preventDefault(); return; }
+    }
+    if (!editing && event.key.startsWith('Arrow') && !remoteControls(document).includes(document.activeElement)) {
+      home.querySelector('.channel')?.focus(); event.preventDefault(); return;
+    }
+    navigateRemoteFocus(event);
   });
-  window.easyTV.onSettingsShortcut(() => editing ? closeSettings() : openSettings());
+  window.easyTV.onViewShortcut(view => window.navigateMediaView(view));
+  window.easyTV.onSettingsShortcut(() => window.navigateMediaView(editing ? 'home' : 'settings'));
   window.easyTV.onMainFullscreenChanged(scheduleFit);
   window.addEventListener('resize', scheduleFit);
   applyLanguage();
+  focusHomeSelection();
   document.fonts?.ready?.then(scheduleFit);
 }
 let tvResults = [], tvOffset = 0, tvMore = false, tvQuery = {}, tvGeneration = 0, manualId = null;

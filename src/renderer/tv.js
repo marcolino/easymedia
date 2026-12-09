@@ -66,6 +66,36 @@
   let hls, timer, lastProgress = Date.now(), lastTime = -1, attempts = 0, failed = false, retryTimer, generation = 0;
   const urls = [...new Set([info.channel.directUrl, ...(info.channel.alternativeUrls || [])].filter(Boolean))];
   let urlIndex = 0;
+  const recordButton = $('record-now');
+  let recordingEntry = null;
+  let recordingBusy = false;
+  async function refreshRecording() {
+    if (recordingBusy) return;
+    try {
+      const state = await api.listRecordings();
+      recordingEntry = state.entries.find(e => e.channelId === info.channel.id && e.status === 'recording');
+      recordButton.textContent = recordingEntry ? `■ ${t('Stop recording')}` : `● ${t('Record now')}`;
+      recordButton.disabled = !!recordingEntry?.stopRequested;
+      recordButton.hidden = !info.channel.directUrl || !!info.channel.service;
+    } catch (error) { console.error('Recording status:', error); }
+  }
+  recordButton.addEventListener('click', async () => {
+    if (recordingBusy) return;
+    recordingBusy = true;
+    recordButton.disabled = true;
+    try {
+      if (recordingEntry) await api.stopRecording(recordingEntry.id);
+      else await api.recordNow(info.channel.id);
+    } catch (error) {
+      console.error('Recording action:', error);
+      window.alert(`${t('Recording failed: check FFmpeg and destination folder')}\n${error.message}`);
+    } finally {
+      recordingBusy = false;
+      await refreshRecording();
+    }
+  });
+  void refreshRecording();
+  setInterval(refreshRecording, 1000);
   $('name').textContent = info.channel.name;
   $('web').textContent = t('Official player');
   $('retry').textContent = t('Retry');
@@ -242,7 +272,33 @@
   const epgTimer = setInterval(refreshProgramme, 15000);
   const progressTimer = setInterval(renderProgramme, 1000);
   document.addEventListener('keydown', event => {
-    if (event.key !== 'F3' || event.repeat || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    const key = event.key.toLowerCase();
+    if (['arrowup', 'arrowright', 'arrowdown', 'arrowleft'].includes(key)) {
+      event.preventDefault();
+      const increase = key === 'arrowup' || key === 'arrowright';
+      video.volume = Math.min(1, Math.max(0, video.volume + (increase ? .05 : -.05)));
+      if (increase) video.muted = false;
+      $('status').textContent = `${Math.round(video.volume * 100)}%`;
+      reveal();
+      return;
+    }
+    if (event.repeat) return;
+    if (key === 'm') {
+      event.preventDefault(); video.muted = !video.muted;
+      $('status').textContent = video.muted ? t('Mute') : `${Math.round(video.volume * 100)}%`;
+      reveal(); return;
+    }
+    if (key === 'r' || key === 's') {
+      event.preventDefault();
+      if (!recordButton.hidden && !recordButton.disabled && (key === 'r' ? !recordingEntry : !!recordingEntry)) recordButton.click();
+      return;
+    }
+    if (key === 'p') { event.preventDefault(); void video.play().catch(console.error); return; }
+    if (key === ' ' && event.target.tagName !== 'BUTTON') {
+      event.preventDefault(); if (video.paused) void video.play().catch(console.error); else video.pause(); return;
+    }
+    if (key !== 'i') return;
     event.preventDefault();
     clearTimeout(programmeTimer);
     programmeInfo.hidden = !programmeInfo.hidden;
@@ -274,8 +330,7 @@
     }, 1500);
   }, { once: true });
   const watchdog = setInterval(() => {
-    if (failed)
-      return;
+    if (failed || video.paused) { lastProgress = Date.now(); return; }
     if (video.currentTime !== lastTime) {
       lastTime = video.currentTime;
       lastProgress = Date.now();

@@ -1,6 +1,6 @@
 
 const { mediaTool } = require('./media-tools');
-const { app, BrowserWindow, ipcMain, Tray, Menu, nativeImage, components, session, globalShortcut, dialog } = require('electron');
+const { app, BrowserWindow, ipcMain, Tray, Menu, nativeImage, components, session, globalShortcut, dialog, powerSaveBlocker } = require('electron');
 const { net } = require('electron');
 const { createNetworkMonitor, probe } = require('./network-monitor');
 const networkMonitor = createNetworkMonitor({ isOnline: () => net.isOnline(), check: url => probe(url, net.fetch.bind(net)) });
@@ -76,9 +76,22 @@ const recorder = require('./recording').createRecorder(
   id => channels.find(c => c.id === id)
 );
 let scheduleTimer;
+let sleepBlocker = null;
+let sleepBlockerType = null;
+function updateSleepProtection() {
+  const playing = Boolean(streamWindow && !streamWindow.isDestroyed()) || playbackOwners.size > 0;
+  const recording = recorder.list().entries.some(e => e.status === 'recording');
+  const type = playing ? 'prevent-display-sleep' : recording ? 'prevent-app-suspension' : null;
+  if (type === sleepBlockerType) return;
+  const next = type ? powerSaveBlocker.start(type) : null;
+  if (sleepBlocker !== null && powerSaveBlocker.isStarted(sleepBlocker)) powerSaveBlocker.stop(sleepBlocker);
+  sleepBlocker = next;
+  sleepBlockerType = type;
+}
 let warningId;
 let warningController;
 let settingsScreenOpen = false;
+let remoteTestActive = false;
 let previewLanguage = null;
 
 function systemLanguages() {
@@ -228,7 +241,7 @@ function handleRemoteInput(event, input) {
     }
     return true;
   }
-  if (key === 'Backspace' && previousSelection) {
+  if ((key === 'Backspace' || key.toLowerCase() === 'l') && previousSelection) {
     event.preventDefault();
     const target = previousSelection;
     if (target.type === 'radio') openRadio(target.id);
@@ -239,19 +252,6 @@ function handleRemoteInput(event, input) {
   if (key === 'Escape' && channelDigits) {
     event.preventDefault();
     cancelChannelNumber();
-    return true;
-  }
-  // HOME: return to channel selection.
-  if (key === 'Home') {
-    event.preventDefault();
-    cancelChannelNumber();
-    if (streamWindow && !streamWindow.isDestroyed()) {
-      streamWindow.close();
-    }
-    else if (mainWindow && !mainWindow.isDestroyed()) {
-      mainWindow.show();
-      mainWindow.focus();
-    }
     return true;
   }
   // Channel up.
@@ -303,40 +303,32 @@ function restoreGuidePlayback() {
 }
 
 function handleAppShortcut(event, input, streaming = false, interactiveWeb = false) {
-  if (input.key === 'F4' && !interactiveWeb && !input.control && !input.alt && !input.meta && !input.shift) {
-    event.preventDefault();
-    if (input.type === 'keyDown' && !input.isAutoRepeat) {
-      cancelChannelNumber();
-      toggleGuide(streaming);
-    }
-    return true;
-  }
-  if (!['F2', 'F10'].includes(input.key))
-    return false;
-  if (input.control || input.alt || input.meta || input.shift)
-    return false;
+  if (input.control || input.alt || input.meta || input.shift) return false;
+  if (interactiveWeb && input.key !== 'F12') return false;
+  if (remoteTestActive && BrowserWindow.getFocusedWindow() === mainWindow) return false;
+  const views = { F1: 'home', F2: 'guide', F3: 'recordings', F4: 'settings' };
+  const key = streaming && !interactiveWeb ? ({ g: 'F2', h: 'F1' }[input.key.toLowerCase()] || input.key) : input.key;
+  if (!views[key] && key !== 'F12') return false;
   event.preventDefault();
-  if (input.type !== 'keyDown' || input.isAutoRepeat)
-    return true;
+  if (input.type !== 'keyDown' || input.isAutoRepeat) return true;
   cancelChannelNumber();
-  if (input.key === 'F10' && !interactiveWeb) {
+  if (key === 'F12' && !streaming && !guideOpen && !settingsScreenOpen) {
     requestPowerOff();
+    return true;
   }
-  else {
-    guideReturnWindow = null;
-    if (streaming && streamWindow && !streamWindow.isDestroyed())
-      streamWindow.close();
-    if (mainWindow && !mainWindow.isDestroyed()) {
-      mainWindow.show();
-      mainWindow.focus();
-      if (input.key === 'F2') mainWindow.webContents.send('settings-shortcut');
-    }
+  guideReturnWindow = null;
+  if (streaming && streamWindow && !streamWindow.isDestroyed()) streamWindow.close();
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.show();
+    mainWindow.focus();
+    mainWindow.webContents.send('view-shortcut', views[key] || 'home');
   }
   return true;
 }
 
 function createMainWindow(resume = true) {
   settingsScreenOpen = false;
+  remoteTestActive = false;
   mainWindow = new BrowserWindow({
     width: 1000,
     height: 666,
@@ -355,6 +347,7 @@ function createMainWindow(resume = true) {
     }
   });
   mainWindow.webContents.on('before-input-event', (event, input) => {
+    if (remoteTestActive) return;
     if (handleAppShortcut(event, input))
       return;
     if (guideOpen) return;
@@ -383,12 +376,18 @@ function createMainWindow(resume = true) {
     query: process.env.EASYMEDIA_DIAGNOSTICS === '1' ? { diagnostics: '1' } : {}
   });
   const saved = preferences.get().lastStation;
-  if (resume && saved && (saved.type === 'tv' ? channels : radios).some(c => c.id === saved.id)) {
+  if (resume && preferences.get().startupView === 'last' && saved && (saved.type === 'tv' ? channels : radios).some(c => c.id === saved.id)) {
     startupWindow.webContents.once('did-finish-load', () => {
       if (!startupWindow.isDestroyed() && !streamWindow)
         (saved.type === 'radio' ? openRadio(saved.id) : openChannel(saved.id));
     });
   }
+  mainWindow.on('close', event => {
+    if (!quitting && (!trayEnabled || !tray)) {
+      event.preventDefault();
+      void requestQuit();
+    }
+  });
   mainWindow.on('closed', () => {
     mainWindow = null;
     if (streamWindow && !streamWindow.isDestroyed()) {
@@ -699,9 +698,7 @@ function openChannel(channelId, forceWeb = false, preview = false) {
       return;
     }
     // Developer tools.
-    if (input.key === 'F12' ||
-      (input.control && input.shift &&
-        input.key.toLowerCase() === 'i')) {
+    if (input.control && input.shift && input.key.toLowerCase() === 'i') {
       event.preventDefault();
       currentWindow.webContents.toggleDevTools();
     }
@@ -998,8 +995,8 @@ function openChannel(channelId, forceWeb = false, preview = false) {
 // ------------------------------------------------------------
 function createTray() {
   if (tray && !tray.isDestroyed()) return;
-  const icon = nativeImage.createFromPath(appIcon);
-  tray = new Tray(icon);
+  const trayIcon = nativeImage.createFromPath(path.join(__dirname, '../assets/logos/easymedia-tray.png'));
+  tray = new Tray(trayIcon.isEmpty() ? nativeImage.createFromPath(appIcon) : trayIcon);
   tray.setToolTip('EasyMedia');
   updateTrayMenu();
   tray.on('click', showMainFromTray);
@@ -1025,14 +1022,50 @@ function trayAction(action) {
 const pendingDeletes = new Map();
 const DELETE_DELAY = 7000;
 
+const viewingFile = path.join(app.getPath('userData'), 'recording-viewing.json');
+let viewing = {};
+try { viewing = JSON.parse(fs.readFileSync(viewingFile, 'utf8')); } catch {}
+const playbackOwners = new Map();
+ipcMain.on('recording-progress', (event, ranges, duration) => {
+  const id = playbackOwners.get(event.sender.id);
+  if (!id || !Number.isFinite(duration) || duration <= 0 || !Array.isArray(ranges)) return;
+  const all = [...(viewing[id]?.ranges || []), ...ranges.slice(0, 10000)].filter(r => Array.isArray(r) && r.length === 2 && r.every(Number.isFinite) && r[0] >= 0 && r[1] > r[0] && r[1] <= duration + 0.1).sort((a,b) => a[0]-b[0]);
+  const merged = [];
+  for (const range of all) {
+    const last = merged.at(-1);
+    if (last && range[0] <= last[1]) last[1] = Math.max(last[1], range[1]);
+    else merged.push([...range]);
+  }
+  viewing[id] = { ranges: merged, percent: Math.min(100, Math.floor(100 * merged.reduce((n,r) => n+r[1]-r[0],0)/duration)) };
+  fs.writeFileSync(viewingFile + '.tmp', JSON.stringify(viewing));
+  fs.renameSync(viewingFile + '.tmp', viewingFile);
+});
+ipcMain.handle('recording-margins', (event, pre, post) => {
+  scheduleAuthorized(event);
+  return recorder.setMargins(pre, post);
+});
+
 function recordingView() {
   const state = recorder.list();
   return {
     ...state,
-    entries: state.entries.filter(entry => !pendingDeletes.has(entry.id)),
+    entries: state.entries.filter(entry => !pendingDeletes.has(entry.id) && ![...pendingDeletes.values()].some(job => job.ids?.includes(entry.id))).map(entry => ({ ...entry, viewed: viewing[entry.id]?.percent || 0 })),
     pendingDeletes: [...pendingDeletes.values()].map(({ id, title, deadline }) => ({ id, title, deadline }))
   };
 }
+
+ipcMain.handle('recording-bulk-delete', (event, ids) => {
+  scheduleAuthorized(event);
+  if (!Array.isArray(ids)) throw Error('Invalid selection');
+  const eligible = recordingView().entries.filter(e => ids.includes(e.id) && !['pending','recording'].includes(e.status));
+  if (!eligible.length) return recordingView();
+  const id = require('node:crypto').randomUUID();
+  const job = { id, ids: eligible.map(e => e.id), title: String(eligible.length), deadline: Date.now() + DELETE_DELAY };
+  job.timer = setTimeout(() => void commitRecordingDelete(id), DELETE_DELAY);
+  pendingDeletes.set(id, job);
+  updateTrayMenu();
+  return recordingView();
+});
 
 function queueRecordingDelete(id) {
   const entry = recorder.list().entries.find(e => e.id === id);
@@ -1050,7 +1083,7 @@ async function commitRecordingDelete(id) {
   job.committing = true;
   clearTimeout(job.timer);
   try {
-    await recorder.discardRecording(id);
+    for (const target of job.ids || [id]) await recorder.discardRecording(target);
   } catch (error) {
     await dialog.showMessageBox({ type: 'error', message: t('Unable to delete recording'), detail: error.message });
   } finally {
@@ -1165,7 +1198,7 @@ ipcMain.handle('tray-popup-list', event => {
       fresh: entry.fresh, newLabel: t('New'),
       actions: [
         ...(entry.status === 'recording' ? [{ key: 'stop', label: t('Stop recording'), enabled: !entry.stopRequested }] :
-          ['completed', 'partial', 'stopped'].includes(entry.status) ? [{ key: 'play', label: t('Play recording'), enabled: entry.playable }] : []),
+          ['completed', 'partial', 'stopped', 'interrupted'].includes(entry.status) ? [{ key: 'play', label: t('Play recording'), enabled: entry.playable }] : []),
         ...(entry.fresh ? [{ key: 'seen', label: t('Mark as seen'), enabled: true }] : []),
         { key: 'delete', label: entry.status === 'pending' ? t('Cancel recording') : t('Delete'), enabled: true }
       ]
@@ -1268,7 +1301,7 @@ function openDirectTV(channel, mode) {
       event.preventDefault();
       win.close();
     }
-    if (input.key === 'F12') {
+    if (input.control && input.shift && input.key.toLowerCase() === 'i') {
       event.preventDefault();
       win.webContents.toggleDevTools();
     }
@@ -1339,14 +1372,15 @@ ipcMain.on('preview-language', (event, language) => {
     updateTrayMenu();
   }
 });
-ipcMain.on('guide-state', (event, open) => {
+ipcMain.on('guide-state', (event, open, returnToPlayback = true) => {
   if (event.sender !== mainWindow?.webContents) {
     return;
   }
 
   guideOpen = open === true;
   if (!guideOpen) {
-    restoreGuidePlayback();
+    if (returnToPlayback) restoreGuidePlayback();
+    else guideReturnWindow = null;
   }
 });
 ipcMain.handle('epg-guide', event => {
@@ -1362,7 +1396,8 @@ function scheduleAuthorized(event) {
 }
 
 ipcMain.handle('recording-list', event => {
-  scheduleAuthorized(event);
+  epgAuthorized(event);
+  if (event.sender !== mainWindow?.webContents) return { entries: recorder.list().entries.filter(e => e.channelId === currentChannelId && ['pending', 'recording'].includes(e.status)).map(({ id, status, channelId, stopRequested }) => ({ id, status, channelId, stopRequested })) };
   return recordingView();
 });
 
@@ -1384,6 +1419,32 @@ ipcMain.handle('recording-open-folder', async event => {
 
 const checkRecordingStream = require('./stream-diagnostics').createProbeCache();
 
+ipcMain.handle('recording-auto-stop', (event, value) => {
+  scheduleAuthorized(event);
+  return recorder.setAutoStopImmediate(value);
+});
+
+ipcMain.handle('recording-now', (event, channelId, selectedStart) => {
+  epgAuthorized(event);
+  const fromPlayer = event.sender !== mainWindow?.webContents;
+  if (fromPlayer && channelId !== currentChannelId) throw Error('Unauthorized');
+  const channel = channels.find(c => c.id === channelId);
+  if (!channel?.directUrl || channel.service) throw Error('Invalid channel');
+  const now = Date.now();
+  const row = epg.schedule(channels).rows.find(r => r.id === channelId);
+  const programme = row?.programmes.find(p => p.start <= now && p.stop > now);
+  if (!fromPlayer && (!programme || programme.start !== selectedStart)) throw Error('Programme is not live');
+  if (recorder.list().entries.some(e => e.channelId === channelId && e.status === 'recording')) return fromPlayer ? null : recordingView();
+  const pending = recorder.list().entries.find(e => e.channelId === channelId && e.start === programme?.start && e.status === 'pending');
+  if (pending) recorder.cancel(pending.id);
+  recorder.add({ channelId, name: channel.name, title: programme?.title?.[0]?.text || channel.name,
+    start: programme?.start ?? now, stop: programme?.stop ?? now + 60000,
+    epgProvider: programme?.epgProvider, immediate: true,
+    manualStop: !programme || !recorder.list().autoStopImmediate });
+  updateSleepProtection();
+  return fromPlayer ? null : recordingView();
+});
+
 ipcMain.handle('recording-add', async (event, channelId, start, recurrence) => {
   scheduleAuthorized(event);
   const channel = channels.find(c => c.id === channelId);
@@ -1395,18 +1456,18 @@ ipcMain.handle('recording-add', async (event, channelId, start, recurrence) => {
     name: row.name,
     title: programme.title?.[0]?.text || row.name,
     start,
-    stop: programme.stop
+    stop: programme.stop,
+    epgProvider: programme.epgProvider
   };
   // Never block a recording on a preliminary network result.
-  let result;
   if (recurrence) {
     recorder.addRule(entry, recurrence.from, recurrence.until);
-    result = recorder.syncRules(epg.schedule(channels).rows);
+    recorder.syncRules(epg.schedule(channels).rows);
   } else {
-    result = recorder.add(entry);
+    recorder.add(entry);
   }
   const check = await checkRecordingStream(channel);
-  return { ...result, streamWarning: check.status === 'available' ? null : check.status };
+  return { ...recorder.list(), streamWarning: check.status === 'available' ? null : check.status };
 });
 
 ipcMain.handle('recording-rule-remove', (event, id) => {
@@ -1419,9 +1480,13 @@ ipcMain.handle('recording-cancel', (event, id) => {
   return recorder.cancel(id);
 });
 
-ipcMain.handle('recording-stop', (event, id) => {
-  scheduleAuthorized(event);
-  return recorder.stopAndWait(id);
+ipcMain.handle('recording-stop', async (event, id) => {
+  epgAuthorized(event);
+  const fromPlayer = event.sender !== mainWindow?.webContents;
+  if (fromPlayer && !recorder.list().entries.some(e => e.id === id && e.channelId === currentChannelId && e.status === 'recording')) throw Error('Unauthorized');
+  const result = await recorder.stopAndWait(id);
+  updateSleepProtection();
+  return fromPlayer ? null : result;
 });
 
 ipcMain.handle('recording-delete', (event, id) => {
@@ -1467,12 +1532,15 @@ async function playRecording(id) {
     title: entry.title,
     icon: appIcon,
     autoHideMenuBar: true,
-    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true }
+    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, preload: path.join(__dirname, 'recording-player-preload.js') }
   });
+  const owner = player.webContents.id;
+  playbackOwners.set(owner, id);
+  player.on('closed', () => playbackOwners.delete(owner));
   player.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   player.webContents.on('will-navigate', event => event.preventDefault());
   player.webContents.on('before-input-event', (event, input) => {
-    if (input.type === 'keyDown' && input.key === 'Escape') {
+    if (input.type === 'keyDown' && ['Escape', 'F12'].includes(input.key)) {
       event.preventDefault();
       player.close();
     }
@@ -1544,7 +1612,7 @@ function checkScheduledViewing() {
   for (const entry of scheduler.due()) {
     warningController?.abort();
     if (channels.some(c => c.id === entry.channelId && !c.service)) {
-      if (guideOpen) mainWindow?.webContents.send('guide-shortcut');
+      if (guideOpen) mainWindow?.webContents.send('view-shortcut', 'home');
       openChannel(entry.channelId);
     }
   }
@@ -1639,10 +1707,16 @@ ipcMain.handle('request-power-off', event => {
   tvAuthorized(event);
   requestPowerOff();
 });
+ipcMain.handle('remote-test-state', (event, enabled) => {
+  if (event.sender !== mainWindow?.webContents || !settingsScreenOpen) return false;
+  remoteTestActive = enabled === true;
+  return remoteTestActive;
+});
 ipcMain.on('settings-screen-state', (event, isOpen) => {
   if (mainWindow && !mainWindow.isDestroyed() && event.sender === mainWindow.webContents) {
     settingsScreenOpen = isOpen === true;
     if (!settingsScreenOpen) {
+      remoteTestActive = false;
       previewLanguage = null;
       updateTrayMenu();
     }
@@ -1681,6 +1755,7 @@ app.whenReady().then(async () => {
         lastRuleRefresh = fetchedAt;
       }
       recorder.tick();
+      updateSleepProtection();
       updateTrayMenu();
       checkScheduledViewing();
     }
@@ -1710,17 +1785,20 @@ app.on('before-quit', event => {
   event.preventDefault();
   if (quitting === 'stopping') return;
   quitting = 'stopping';
-  clearInterval(scheduleTimer);
   for (const [id, job] of pendingDeletes) {
     if (!job.committing && Date.now() < job.deadline) {
       clearTimeout(job.timer);
       pendingDeletes.delete(id);
     }
   }
-  epg.stop();
-  void recorder.stop().finally(() => {
+  void recorder.stop(true).then(() => {
+    clearInterval(scheduleTimer);
+    epg.stop();
     shutdownComplete = true;
     app.quit();
+  }).catch(async error => {
+    quitting = false;
+    await dialog.showMessageBox({ type: 'error', message: error.message });
   });
 });
 

@@ -1,10 +1,11 @@
 {
   "name": "easymedia",
-  "version": "1.2.1",
+  "version": "1.2.2",
   "description": "Desktop TV, radio and streaming media launcher",
   "main": "src/main.js",
   "scripts": {
     "start": "electron .",
+    "start-with-inhibit": "systemd-inhibit --what=idle:sleep --who=EasyMedia --why=\"TV recording\" --mode=block npm start",
     "start-with-diagnostics": "EASYMEDIA_DIAGNOSTICS=1 npm run start",
     "check": "node --check src/main.js && node --check src/preload.js && node --check src/preferences.js && node --check src/i18n.js && node --check src/renderer/app.js && node --check scripts/increment-build.js && node --check scripts/i18n-check.js && node --check scripts/i18n-translate.js && node --check src/radio-browser.js && node --check src/renderer/radio.js && node --check src/renderer/tv.js && node --check src/tv-catalogue.js && node --check src/logo-finder.js && node --check src/reset-profile.js && node --check scripts/i18n-sort.js && npm run i18n:check && node --check src/config-transfer.js && npm test",
     "i18n": "npm run i18n:translate && npm run i18n:check",
@@ -12,7 +13,7 @@
     "i18n:sync": "node scripts/i18n-check.js --sync",
     "i18n:prune": "node scripts/i18n-check.js --prune",
     "i18n:translate": "npm run i18n:sync && node scripts/i18n-translate.js",
-    "build": "npm run check && npm run build:win && npm run build:linux && echo \"\\n\\nAll builds complete!\"",
+    "build": "npm run check && node scripts/build-native.js",
     "prebuild:win": "node scripts/increment-build.js",
     "build:win": "electron-builder --win nsis --x64",
     "prebuild:linux": "node scripts/increment-build.js",
@@ -22,7 +23,8 @@
     "vm": "virt-manager",
     "i18n:sort": "node scripts/i18n-sort.js",
     "test": "node --test",
-    "icons": "python3 scripts/generate-icons.py"
+    "icons": "python3 scripts/generate-icons.py",
+    "i18n:audit": "node scripts/i18n-check.js --verbose"
   },
   "private": true,
   "license": "MIT",

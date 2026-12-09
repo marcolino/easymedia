@@ -7,15 +7,14 @@ function updateClocks() {
   const now = new Date();
   const value = clockTime(now).padStart(5, '0');
   const locale = document.documentElement.lang || undefined;
-  const dateLabel = now.toLocaleDateString(locale, {
-    weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'
-  });
+  const dateLabel = now.toLocaleDateString(locale === 'en' ? 'en-GB' : locale, { day: 'numeric', month: 'short' });
+  const shortDate = dateLabel.replace(/\p{L}/u, letter => letter.toLocaleUpperCase(locale));
   for (const clock of document.querySelectorAll('.current-clock')) {
-    if (clock.title !== dateLabel) clock.title = dateLabel;
-    if (clock.dataset.time === value) continue;
+    clock.removeAttribute("title");
+    if (clock.dataset.time === value && clock.dataset.date === shortDate) continue;
+    clock.dataset.date = shortDate;
     clock.dataset.time = value;
-    clock.setAttribute('aria-label', value);
-    const [hours, minutes] = value.split(':');
+    clock.setAttribute('aria-label', `${shortDate} ${value}`);
     const part = text => {
       const span = document.createElement('span');
       span.className = 'clock-part';
@@ -23,7 +22,10 @@ function updateClocks() {
       span.setAttribute('aria-hidden', 'true');
       return span;
     };
-    clock.replaceChildren(part(hours), document.createTextNode(':'), part(minutes));
+    const date = document.createElement('span');
+    date.className = 'clock-part clock-date';
+    date.textContent = shortDate;
+    clock.replaceChildren(date, part(value));
   }
 }
 
@@ -43,8 +45,8 @@ function decorateButton(button, label, key) {
     return;
   }
   const symbols = {
-    'Play recording': '▶', 'Watch': '▶', 'Preview': '▶',
-    'Recordings': '●', 'Go to recordings': '●', 'Record now': '●', 'Schedule recording': '●',
+    'Play recording': '▶', 'Watch now': '▶', 'Watch': '▶', 'Preview': '▶',
+    'Recordings': '●', 'Go to recordings': '●', 'Record now': '●', 'Schedule recording': '▦',
     'Open recording folder': '▱', 'Recording folder': '▱',
     'Stop recording': '■', 'Delete': '×', 'Delete recurring rule': '×', 'Cancel recording': '×', 'Cancel': '×', 'Save': '✓',
     'Save channel': '✓', 'Save station': '✓', 'Search': '⌕',
@@ -59,6 +61,7 @@ function decorateButton(button, label, key) {
   if (!symbols[match]) return;
   const icon = document.createElement('span');
   icon.className = 'button-prefix';
+  if (match === 'Schedule recording') icon.classList.add('schedule-record-icon');
   if (symbols[match] === '●') icon.classList.add('record-dot');
   icon.setAttribute('aria-hidden', 'true');
   if (match === 'Open recording folder' || match === 'Recording folder' || match === 'Delete' || match === 'Delete recurring rule') {
@@ -87,3 +90,81 @@ function decorateButton(button, label, key) {
 
 updateClocks();
 setInterval(updateClocks, 1000);
+
+function renderViewNavigation(nav, current) {
+  nav.replaceChildren();
+  for (const [view, key, symbol] of [['home', 'Home', '⌂'], ['guide', 'TV Guide', '▤'], ['recordings', 'Recordings', 'video'], ['settings', 'Settings', '⚙']]) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'view-nav-button';
+    button.disabled = view === current;
+    if (button.disabled) button.setAttribute('aria-current', 'page');
+    const icon = document.createElement('span');
+    icon.className = 'view-nav-icon';
+    if (symbol === 'video') {
+      const ns = 'http://www.w3.org/2000/svg';
+      const svg = document.createElementNS(ns, 'svg');
+      svg.setAttribute('viewBox', '0 0 24 24');
+      svg.setAttribute('fill', 'none');
+      svg.setAttribute('stroke', 'currentColor');
+      svg.setAttribute('stroke-width', '1.8');
+      svg.setAttribute('stroke-linejoin', 'round');
+      const path = document.createElementNS(ns, 'path');
+      path.setAttribute('d', 'M3 5h12v14H3z M15 10l6-4v12l-6-4z');
+      svg.append(path);
+      icon.append(svg);
+    } else {
+      icon.textContent = symbol;
+    }
+    icon.setAttribute('aria-hidden', 'true');
+    const label = document.createElement('span');
+    label.className = 'view-nav-label';
+    label.textContent = t(key);
+    button.title = t(key);
+    button.setAttribute('aria-label', t(key));
+    const abbreviations = {
+      it: ['Home', 'Guida TV', 'Regist.', 'Impost.'],
+      en: ['Home', 'Guide', 'Rec.', 'Settings'],
+      fr: ['Accueil', 'Guide TV', 'Enreg.', 'Param.'],
+      de: ['Start', 'TV-Guide', 'Aufn.', 'Einst.']
+    };
+    const short = document.createElement('span');
+    short.className = 'view-nav-short';
+    short.textContent = (abbreviations[document.documentElement.lang.split('-')[0]] || abbreviations.en)[['home', 'guide', 'recordings', 'settings'].indexOf(view)];
+    short.setAttribute('aria-hidden', 'true');
+    button.append(icon, label, short);
+    button.onclick = () => window.navigateMediaView(view);
+    nav.append(button);
+  }
+}
+
+// Guide and recordings share the main network state and manual check action.
+function syncNetworkButton(button) {
+  const source = document.getElementById('network-status');
+  button.innerHTML = source.innerHTML;
+  button.dataset.state = source.dataset.state || 'online';
+  button.title = source.title;
+  for (const name of ['aria-label', 'aria-busy']) {
+    if (source.hasAttribute(name)) button.setAttribute(name, source.getAttribute(name));
+  }
+}
+
+function makeNetworkButton() {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'header-button network-status network-status-mirror';
+  syncNetworkButton(button);
+  button.onclick = () => document.getElementById('network-status').click();
+  return button;
+}
+
+function makeCloseViewButton() {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'header-button power-button view-close-button';
+  button.textContent = '×';
+  button.title = `${t('Close')} (F12 / Esc)`;
+  button.setAttribute('aria-label', button.title);
+  button.onclick = () => window.navigateMediaView('home');
+  return button;
+}

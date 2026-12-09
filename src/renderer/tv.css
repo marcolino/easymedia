@@ -167,3 +167,6 @@ body, button, input, select, textarea {
 }
 
 #status.offline-error { color: #ff8585; font-weight: 700; font-size: 1.2em; }
+
+#record-now { color: #e85b5b; }
+#record-now[hidden] { display: none; }

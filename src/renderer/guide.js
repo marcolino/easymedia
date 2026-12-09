@@ -50,13 +50,6 @@
     warning.showModal();
   }
 
-  function closeButton() {
-    const b = button('×', close);
-    b.className = 'guide-close';
-    b.title = t('Close guide');
-    b.setAttribute('aria-label', b.title);
-    return b;
-  }
   const days = () => {
     const result = [];
     for (let d = midnight(Date.now()); d < data.end && result.length < 31; d = nextDay(d))
@@ -75,7 +68,6 @@
     brand.removeAttribute('id');
     brand.querySelector('#app-version').removeAttribute('id');
     const actions = make('div', 'header-actions');
-    actions.append(make('span', 'current-clock'));
     header.append(brand, make('h2', 'media-page-title', t('TV Guide')), actions);
     const date = make('select');
     date.title = t('Programme date');
@@ -87,8 +79,10 @@
     date.value = day;
     date.onchange = () => { day = +date.value; selected = null; render(true); };
     const iconButton = (label, symbol, fn) => {
-      const b = make('button', 'header-button');
-      b.append(make('span', symbol === '×' ? '' : 'raised-header-icon', symbol));
+      const b = make('button', 'guide-action-button');
+      const icon = make('span', 'raised-header-icon', symbol);
+      icon.setAttribute('aria-hidden', 'true');
+      b.append(icon, make('span', '', label));
       b.type = 'button';
       b.title = label;
       b.setAttribute('aria-label', label);
@@ -96,20 +90,23 @@
       return b;
     };
     const dateControl = make('div', 'guide-date-control');
-    const dateIcon = make('span', 'header-button');
-    dateIcon.append(make('span', 'raised-header-icon', '▦'));
+    const dateIcon = make('span', 'guide-action-button');
+    dateIcon.innerHTML = '<svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4M17 3v4M3 10h18M8 14h2M14 14h2M8 17h2"/></svg>';
     dateIcon.setAttribute('aria-hidden', 'true');
     date.title = `${t('Programme date')}: ${date.selectedOptions[0]?.textContent || ''}`;
     date.setAttribute('aria-label', t('Programme date'));
+    dateIcon.append(make('span', '', t('Programme date')));
     dateControl.append(dateIcon, date);
-    actions.append(
+    actions.append(make('nav', 'view-navigation'), make('span', 'current-clock'), makeNetworkButton(), makeCloseViewButton());
+    const guideActions = make('div', 'guide-view-actions');
+    guideActions.append(
       dateControl,
       iconButton(t('Current time'), '◷', () => { day = midnight(Date.now()); selected = null; render(true); }),
-      iconButton(filter ? t('All TV channels') : t('Favorites only'), filter ? '▤' : '★', () => { filter = !filter; selected = null; render(); }),
-      iconButton(t('Recordings'), '●', showRecordings),
-      iconButton(t('Close guide'), '×', close)
+      iconButton(filter ? t('All TV channels') : t('Favorites only'), filter ? '▤' : '★', () => { filter = !filter; selected = null; render(); })
     );
-    dialog.append(header);
+    renderViewNavigation(actions.querySelector("nav"), recordingPanel ? "recordings" : "guide");
+    dialog.append(header, guideActions);
+    guideActions.hidden = recordingPanel;
     updateClocks();
     const viewport = make('div', 'guide-scroll');
     dialog.append(viewport);
@@ -144,6 +141,7 @@
         const cell = { key, row, p, b };
         cells.push(cell);
         b.className = 'guide-programme';
+        b.addEventListener('focus', () => { if (!recordingPanel && selected !== cell.key) choose(cell); });
         b.classList.toggle('guide-recorded', recorded);
         b.style.left = (Math.max(day, p.start) - day) * scale + 'px';
         b.style.width = Math.max(1, (Math.min(end, p.stop) - Math.max(day, p.start)) * scale) + 'px';
@@ -174,10 +172,18 @@
       details.append(make('p', '', (descriptions.find(v => v.lang === lang()) || descriptions[0])?.text || ''));
       const programmeActions = make('div', 'recording-actions programme-recording-actions');
       details.append(programmeActions);
-      if (cell.p.stop > Date.now() && recordingChannels.has(cell.row.id)) {
-        const existing = recordings.entries.find(r => r.channelId === cell.row.id && r.start === cell.p.start && ['pending', 'recording'].includes(r.status));
-        const label = existing ? t(existing.status === 'recording' ? 'Stop recording' : 'Cancel recording') : cell.p.start > Date.now() ? t('Schedule recording') : t('Record now');
-        const starting = !existing && cell.p.start <= Date.now();
+      const live = cell.p.start <= Date.now() && Date.now() < cell.p.stop;
+      const watchButton = button(t('Watch now'), () => {
+        if (cell.p.start <= Date.now() && Date.now() < cell.p.stop) watch(cell.row);
+      });
+      watchButton.disabled = !live;
+      programmeActions.append(watchButton);
+      watchButton.dataset.liveStart = cell.p.start;
+      watchButton.dataset.liveStop = cell.p.stop;
+      if (recordingChannels.has(cell.row.id)) {
+        const existing = recordings.entries.find(r => r.channelId === cell.row.id && (r.start === cell.p.start || (live && r.status === 'recording')) && ['pending', 'recording'].includes(r.status));
+        const label = existing ? t(existing.status === 'recording' ? 'Stop recording' : 'Cancel recording') : t('Schedule recording');
+        const starting = false;
         const recordButton = button(label, async () => {
           if (startingRecordings.has(cell.key)) return;
           recordButton.disabled = true;
@@ -189,8 +195,9 @@
           try {
             recordings = existing
               ? await (existing.status === 'recording' ? window.easyTV.stopRecording(existing.id) : window.easyTV.cancelRecording(existing.id))
-              : cell.p.start > Date.now() ? await scheduleRecording(cell) : await window.easyTV.addRecording(cell.row.id, cell.p.start);
+              : await scheduleRecording(cell);
             if (dialog.open && !recordingPanel) render();
+            else if (dialog.open && recordingPanel) showRecordings();
             if (!existing) warnRecording(recordings.streamWarning);
           }
           catch {
@@ -209,7 +216,7 @@
             }
           }
         });
-        recordButton.disabled = !!existing?.stopRequested || startingRecordings.has(cell.key);
+        recordButton.disabled = (!existing && cell.p.stop <= Date.now()) || !!existing?.stopRequested || startingRecordings.has(cell.key);
         const operation = startingRecordings.get(cell.key);
         if (operation) {
           const remaining = Math.max(0, 150 - (Date.now() - operation.since));
@@ -218,11 +225,29 @@
               showStarting(recordButton, operation.label);
           }, remaining);
         }
+        if (!existing) {
+          const immediate = button(t('Record now'), async () => {
+            if (startingRecordings.has(cell.key) || !(cell.p.start <= Date.now() && Date.now() < cell.p.stop)) return;
+            startingRecordings.set(cell.key, { label: t('Record now'), since: Date.now() });
+            immediate.disabled = true;
+            try {
+              recordings = await window.easyTV.recordNow(cell.row.id, cell.p.start);
+            } catch (error) {
+              console.error('Immediate recording failed:', error);
+              window.alert(`${t('Recording failed: check FFmpeg and destination folder')}\n${error.message}`);
+            } finally {
+              startingRecordings.delete(cell.key);
+              if (dialog.open && !recordingPanel) render();
+              else if (dialog.open && recordingPanel) showRecordings();
+            }
+          });
+          immediate.disabled = !live || startingRecordings.has(cell.key);
+          immediate.dataset.liveStart = cell.p.start;
+          immediate.dataset.liveStop = cell.p.stop;
+          programmeActions.append(immediate);
+        }
         programmeActions.append(recordButton);
       }
-      const recordingsButton = button(t('Go to recordings'), showRecordings);
-      recordingsButton.classList.add('go-to-recordings');
-      programmeActions.append(recordingsButton);
       if (false && cell.p.start > Date.now()) {
         const id = `${cell.row.id}:${cell.p.start}`;
         const booked = reservations.some(r => r.id === id);
@@ -256,20 +281,19 @@
           viewport.scrollTop += rect.bottom - bottom;
       }
     }
-    const initial = cells.find(c => c.key === selected) || cells.find(c => c.p.start <= Date.now() && Date.now() < c.p.stop) || cells[0];
-    if (initial)
-      choose(initial);
+    const initial = restoreGuideProgramme(cells, selected, Date.now());
+    if (initial && !recordingPanel) choose(initial);
     dialog.onkeydown = e => {
-      if (e.target.closest('.recording-repeat')) return;
-      if (e.key === 'F4' || e.key === 'Escape') {
+      if (e.target.closest('.recording-repeat') || recordingPanel || !e.target.closest('.guide-programme')) return;
+      if (e.key === 'Escape') {
         e.preventDefault();
         e.stopPropagation();
-        close();
+        window.navigateMediaView('home');
         return;
       }
       if (e.target.tagName === 'SELECT' && e.key.startsWith('Arrow'))
         return;
-      if (e.key === 'Home') {
+      if (e.key === 'Home' || (!e.ctrlKey && !e.altKey && !e.metaKey && e.key.toLowerCase() === 't')) {
         e.preventDefault();
         day = midnight(Date.now());
         selected = null;
@@ -287,8 +311,10 @@
       if (e.key === 'Enter' && e.target.classList.contains('guide-programme')) {
         e.preventDefault();
         const c = cells.find(x => x.key === selected);
-        if (c)
+        if (c) {
           choose(c);
+          (details.querySelector('button:not(:disabled)') || dialog.querySelector('.guide-view-actions button:not(:disabled)'))?.focus();
+        }
         return;
       }
       if (!e.key.startsWith('Arrow'))
@@ -296,7 +322,6 @@
       const c = cells.find(x => x.key === selected);
       if (!c)
         return;
-      e.preventDefault();
       const same = cells.filter(x => x.row === c.row);
       let target;
       if (e.key === 'ArrowLeft' || e.key === 'ArrowRight')
@@ -312,13 +337,14 @@
           break;
         }
       }
-      if (target)
+      if (target) {
+        e.preventDefault();
         choose(target, true);
+      }
     };
-    viewport.scrollLeft = jump ? (day === midnight(Date.now()) ? Math.max(0, (Date.now() - day) * scale - 120) : 0) : scroll[0];
+    viewport.scrollLeft = jump ? (day === midnight(Date.now()) ? Math.max(0, (Date.now() - day) * scale - viewport.clientWidth / 2) : 0) : scroll[0];
     viewport.scrollTop = jump ? 0 : scroll[1];
-    if (initial && (jump || restoreFocus))
-      choose(initial, true);
+    if (initial && !recordingPanel && (jump || restoreFocus)) choose(initial, true);
   }
 
   async function scheduleRecording(cell) {
@@ -380,25 +406,30 @@
     return new Intl.DateTimeFormat(locale, { day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(value + 'T12:00:00'));
   }
 
+  function sectionHeading(key, symbol) {
+    const heading = make('h3', 'recording-section');
+    const icon = make('span', 'recording-heading-icon', symbol);
+    icon.setAttribute('aria-hidden', 'true');
+    heading.append(icon, document.createTextNode(t(key)));
+    return heading;
+  }
+
   function showRecordings() {
     recordingPanel = true;
     const panel = dialog.querySelector('.guide-details');
     panel.classList.add('recordings-panel');
-    panel.replaceChildren(make('strong', '', t('Recordings')));
-    const actions = make('div', 'recording-actions');
-    panel.append(actions);
+    panel.replaceChildren();
     renderDeleteToasts(panel);
-    actions.append(button(t('Programme guide'), () => {
-      recordingPanel = false;
-      render();
-    }));
-    actions.append(button(t('Open recording folder'), async () => {
-      const error = await window.easyTV.openRecordingFolder();
-      if (error) panel.append(make('p', '', error));
-    }));
-    panel.append(make('h3', 'recording-section', t('Recurring rules')));
+    const nav = dialog.querySelector(".view-navigation");
+    if (nav) renderViewNavigation(nav, "recordings");
+    dialog.querySelector(".media-page-title").textContent = t("Recordings");
+    const guideActions = dialog.querySelector('.guide-view-actions');
+    if (guideActions) guideActions.hidden = true;
+    const recurringSection = make('section', 'recording-group');
+    panel.append(recurringSection);
+    recurringSection.append(sectionHeading('Recurring rules', '◷'));
     if (!recordings.rules?.length) {
-      panel.append(make('p', '', t('No recurring rules. Choose a future programme and select all future broadcasts or a date range.')));
+      recurringSection.append(make('p', '', t('No recurring rules. Choose a future programme and select all future broadcasts or a date range.')));
     }
 
     for (const rule of recordings.rules || []) {
@@ -408,7 +439,7 @@
         recordings = await window.easyTV.removeRecordingRule(rule.id);
         showRecordings();
       }));
-      panel.append(line);
+      recurringSection.append(line);
     }
     const labels = {
       pending: t('Pending recording'),
@@ -426,7 +457,7 @@
       partial: t('Partial'),
       missed: t('Missed'),
       cancelled: t('Cancelled'),
-      stopped: t('Stopped')
+      stopped: t('Stopped'), interrupted: t('Interrupted')
     };
     const groups = [
       ['Pending recordings', recordings.entries.filter(e => ['pending', 'recording'].includes(e.status))],
@@ -434,19 +465,131 @@
     ];
 
     for (const [heading, entries] of groups) {
-      panel.append(make('h3', 'recording-section', t(heading)));
-      if (!entries.length) panel.append(make('p', '', t('No recordings')));
-      for (const entry of [...entries].reverse()) {
+      const section = make('section', 'recording-group');
+      panel.append(section);
+      const headingRow = make('div', 'recording-group-header');
+      headingRow.append(sectionHeading(heading, heading === 'Past recordings' ? '▶' : '⏺'));
+      if (heading === 'Past recordings') {
+        const folder = button(t('Open recording folder'), async () => {
+          const error = await window.easyTV.openRecordingFolder();
+          if (error) section.append(make('p', '', error));
+        });
+        folder.classList.add('recording-folder-inline');
+        headingRow.append(folder);
+      }
+      section.append(headingRow);
+      if (heading === 'Past recordings' && entries.length) {
+        const controls = make('div', 'recording-actions bulk-recording-actions');
+        const bulk = async selected => {
+          if (!selected.length || !window.confirm(`${t('Delete recordings?')} (${selected.length})`)) return;
+          recordings = await window.easyTV.bulkDeleteRecordings(selected.map(e => e.id));
+          showRecordings();
+        };
+        controls.append(button(t('Delete unsuccessful and watched'), () => bulk(entries.filter(e => ['failed','missed','cancelled'].includes(e.status) || e.viewed >= 99))));
+        controls.append(button(t('Delete by date'), () => {
+          const form = make('dialog', 'recording-extra-dialog');
+          const from = make('input'), to = make('input');
+          from.type = to.type = 'date';
+          const dates = make('div', 'recording-date-fields');
+          for (const [label, input] of [[t('From'), from], [t('To'), to]]) {
+            const field = make('label', '', label);
+            field.append(input);
+            dates.append(field);
+          }
+          const actions = make('div', 'recording-dialog-actions');
+          form.append(make('h3', '', t('Delete by date')), dates, actions);
+          actions.append(button(t('Delete'), () => {
+            if (!from.value || !to.value || from.value > to.value) return;
+            const begin = new Date(from.value + 'T00:00:00').getTime();
+            const end = new Date(to.value + 'T00:00:00'); end.setDate(end.getDate()+1);
+            form.close(); void bulk(entries.filter(e => (e.recordStart ?? e.start) >= begin && (e.recordStart ?? e.start) < +end));
+          }), button(t('Close'), () => form.close()));
+          form.addEventListener('close', () => form.remove()); document.body.append(form); form.showModal();
+        }));
+        controls.append(button(t('Delete all recordings'), () => bulk(entries)));
+        section.append(controls);
+      }
+      if (!entries.length) section.append(make('p', '', t('No recordings')));
+      for (const entry of [...entries].sort((a,b) => (a.recordStart ?? a.start) - (b.recordStart ?? b.start))) {
         const line = make('div', 'guide-reservation');
+        line.dataset.recordingId = entry.id;
         const past = heading === 'Past recordings';
+        const showDetails = () => {
+          const details = JSON.stringify({ ...entry, file: entry.file ? entry.file.split(/[\\/]/).pop() : null, segments: entry.segments?.map(segment => ({ ...segment, file: segment.file.split(/[\\/]/).pop() })), unusableSegments: entry.unusableSegments?.map(file => file.split(/[\\/]/).pop()) }, null, 2);
+          const info = make('dialog', 'recording-extra-dialog');
+          const counts = new Map();
+          for (const attempt of entry.attempts || []) {
+            if (!attempt.stderr) continue;
+            const message = attempt.stderr.replace(/0x[0-9a-f]+/gi, '0x…');
+            counts.set(message, (counts.get(message) || 0) + 1);
+          }
+          const pre = make('pre', 'recording-diagnostic', JSON.stringify({
+            ...JSON.parse(details), attempts: undefined,
+            attemptCount: entry.attempts?.length || 0,
+            errors: [...counts].map(([message, count]) => ({ count, message }))
+          }, null, 2));
+          info.append(make('h3', '', t('Recording details')));
+          info.append(make('p', '', `${t('Programme')}: ${entry.title}`));
+          const durationText = seconds => Number.isFinite(seconds) ? new Date(Math.round(seconds) * 1000).toISOString().slice(11, 19) : '—';
+          const summary = make('dl', 'recording-summary');
+          for (const [label, value] of [
+            [t('Expected duration'), durationText(entry.expectedDuration ?? ((entry.recordStop ?? entry.stop) - (entry.recordStart ?? entry.start)) / 1000)],
+            [t('Process duration'), durationText(entry.finishedAt && entry.startedAt ? (entry.finishedAt - entry.startedAt) / 1000 : NaN)],
+            [t('Recorded duration'), durationText(entry.mediaDuration)],
+            [t('Missing duration'), durationText(entry.missingDuration)],
+            [t('Detected stalls'), entry.attempts ? String(entry.attempts.reduce((n, a) => n + (a.stalls?.length || 0), 0)) : '—']
+          ]) summary.append(make('dt', '', label), make('dd', '', value));
+          info.append(summary);
+          if (entry.error) info.append(make('p', '', t(entry.error)));
+          const actions = make('div', 'recording-dialog-actions');
+          actions.append(button(t('Copy diagnostics'), () => navigator.clipboard.writeText(details)), button(t('Close'), () => info.close()));
+          info.append(pre, actions);
+          info.addEventListener('close', () => info.remove());
+          document.body.append(info); info.showModal();
+        };
+        line.classList.add('compact-recording');
+        const status = make('div', 'recording-status-column');
+        const badge = button(shortLabels[entry.status] || labels[entry.status] || entry.status, showDetails);
+        badge.classList.add('recording-status');
+        badge.dataset.status = entry.status;
+        badge.title = t('Recording details');
+        status.append(badge);
         if (past) {
-          line.classList.add('past-recording');
-          const badge = make('span', 'recording-status', shortLabels[entry.status] || entry.status);
-          badge.dataset.status = entry.status;
-          line.append(badge);
+          const percent = Math.max(0, Math.min(100, Number(entry.viewed) || 0));
+          const viewed = make('div', 'viewed-progress');
+          viewed.dataset.watched = String(percent >= 99);
+          viewed.title = percent ? t('Viewed {percent}%', { percent }) : t('Recording not yet viewed');
+          viewed.setAttribute('role', 'progressbar');
+          viewed.setAttribute('aria-label', viewed.title);
+          viewed.setAttribute('aria-valuenow', String(percent));
+          const fill = make('span', 'viewed-fill');
+          fill.style.width = `${percent}%`;
+          viewed.append(fill);
+          status.append(viewed);
         }
+        line.append(status);
         const description = `${recordingRange(entry.recordStart ?? entry.start, entry.recordStop ?? entry.stop, lang())} · ${entry.name} · ${entry.title}`;
-        line.append(make('span', 'recording-description', past ? description : `${description} · ${labels[entry.status]}`));
+        const desc = make('div', 'recording-description');
+        const title = make('div', 'recording-title', `${entry.name} · ${entry.title}`);
+        const timingNode = make('div', 'recording-timing', recordingRange(entry.start, entry.stop, lang()));
+        const durationNode = make('div', 'recording-duration');
+        const bar = make('div', 'capture-progress');
+        const fill = make('span', 'capture-fill');
+        bar.append(fill);
+        const updateDuration = () => {
+          const model = window.recordingDurationModel(entry, Date.now());
+          durationNode.textContent = model.text;
+          bar.hidden = model.percent === null;
+          fill.style.width = `${model.percent ?? 0}%`;
+          bar.title = t('Recorded duration');
+        };
+        status.insertBefore(bar, status.children[1] || null);
+        status.insertBefore(durationNode, status.children[2] || null);
+        updateDuration();
+        if (entry.status === 'recording') durationNode.updateDuration = updateDuration;
+        desc.append(title, timingNode);
+        desc.title = description;
+        line.append(desc);
         const rowActions = make('div', 'recording-actions');
         line.append(rowActions);
         if (['pending', 'recording'].includes(entry.status)) {
@@ -491,19 +634,24 @@
             }
           });
           play.disabled = !entry.playable;
-          rowActions.append(play);
+          play.replaceChildren(play.querySelector('.button-prefix') || document.createTextNode('▶'));
+          play.setAttribute("aria-label", t("Play recording"));
+          if (entry.playable) rowActions.append(play);
         }
         {
-          rowActions.append(button(t('Delete'), async () => {
+          const remove = button(t('Delete'), async () => {
             try {
               recordings = await window.easyTV.deleteRecording(entry.id);
               showRecordings();
             } catch {
               panel.append(make('p', '', t('Unable to delete recording')));
             }
-          }));
+          });
+          remove.replaceChildren(remove.querySelector('.button-prefix') || document.createTextNode('×'));
+          remove.setAttribute('aria-label', t('Delete'));
+          rowActions.append(remove);
         }
-        panel.append(line);
+        section.append(line);
       }
     }
   }
@@ -537,12 +685,26 @@
   }
 
   setInterval(async () => {
-    if (!dialog.open || !recordingPanel) return;
+    for (const node of dialog.querySelectorAll('[data-live-start]')) {
+      if (!startingRecordings.has(selected)) node.disabled = !(Number(node.dataset.liveStart) <= Date.now() && Date.now() < Number(node.dataset.liveStop));
+    }
+    for (const node of dialog.querySelectorAll('.recording-duration')) node.updateDuration?.();
+    if (!dialog.open || !dialog.querySelector('.guide-details') || document.querySelector('.recording-repeat[open], .recording-extra-dialog[open]')) return;
     try {
+      const token = generation;
       const next = await window.easyTV.listRecordings();
+      if (token !== generation || !dialog.open) return;
       if (JSON.stringify(next) !== JSON.stringify(recordings)) {
         recordings = next;
-        if (dialog.open && recordingPanel) showRecordings();
+        if (dialog.open && recordingPanel) {
+          const focus = captureRemoteFocus(dialog);
+          showRecordings();
+          restoreRemoteFocus(dialog, focus);
+        } else if (dialog.open && data) {
+          const focus = captureRemoteFocus(dialog);
+          render();
+          restoreRemoteFocus(dialog, focus);
+        }
       }
     } catch { /* The regular guide refresh handles connection errors. */ }
   }, 1000);
@@ -566,46 +728,104 @@
   }
 
   function watch(row) { if (editing)
-    return; close(); window.easyTV.openChannel(row.id); }
+    return; close(false); window.easyTV.openChannel(row.id); }
 
-  function close() { dialog.querySelector('.recording-repeat[open]')?.close(); recordingPanel = false; generation++; clearInterval(timer); if (dialog.open)
-    dialog.close(); window.easyTV.setGuideOpen(false); document.getElementById('guide-button').focus(); }
+  function close(returnToPlayback = true) { dialog.querySelector('.recording-repeat[open]')?.close(); recordingPanel = false; generation++; clearInterval(timer); if (dialog.open)
+    dialog.close(); window.easyTV.setGuideOpen(false, returnToPlayback); focusHomeSelection(); }
 
-  async function refresh(first = false) { if (dialog.querySelector('.recording-repeat[open]')) return; const token = ++generation; try {
-    const [result, bookings, recordList, stations] = await Promise.all([
+  async function refresh(first = false) { if (document.querySelector('.recording-repeat[open], .recording-extra-dialog[open]')) return; const token = ++generation; try {
+    const [result, bookings, stations] = await Promise.all([
       window.easyTV.getEPGGuide(),
       window.easyTV.listScheduledViewing(),
-      window.easyTV.listRecordings(),
       window.easyTV.getChannels()
     ]);
+    if (token !== generation || !dialog.open) return;
+    const recordList = await window.easyTV.listRecordings();
+    if (token !== generation || !dialog.open) return;
     recordings = recordList;
     recordingChannels = new Set(stations.filter(c => c.directUrl && !c.service).map(c => c.id));
     if (token !== generation || !dialog.open)
       return;
     data = result;
+    if (!days().includes(day)) { day = midnight(Date.now()); selected = null; }
     reservations = bookings;
     const restoreRecordings = recordingPanel;
+    const focus = first ? null : captureRemoteFocus(dialog);
     render(first);
     if (restoreRecordings) showRecordings();
+    restoreRemoteFocus(dialog, focus);
+    if (first && restoreRecordings) dialog.querySelector('.recording-group button:not(:disabled)')?.focus();
   }
   catch (e) {
     if (token === generation && dialog.open)
-      dialog.replaceChildren(make('p', '', t('Error: {message}', { message: e.message })), closeButton());
+      renderLoading(t('Error: {message}', { message: e.message }));
   } }
 
-  function toggle() { if (dialog.open) {
-    close();
-    return;
-  } if (!saved || saving)
-    return; day = midnight(Date.now()); selected = null; dialog.replaceChildren(make('p', '', t('Programme guide')), closeButton()); dialog.showModal(); window.easyTV.setGuideOpen(true); void refresh(true); timer = setInterval(() => void refresh(), 60000); }
-  dialog.addEventListener('keydown', e => { if (e.key === 'Escape') {
-    e.preventDefault();
-    e.stopPropagation();
-    close();
-  } });
-  dialog.addEventListener('cancel', e => { e.preventDefault(); close(); });
+  function renderLoading(label) {
+    const nav = make('nav', 'view-navigation');
+    renderViewNavigation(nav, recordingPanel ? 'recordings' : 'guide');
+    const header = make('div', 'guide-header media-header');
+    const brand = document.getElementById('media-brand').cloneNode(true);
+    brand.removeAttribute('id');
+    brand.querySelector('#app-version').removeAttribute('id');
+    const actions = make('div', 'header-actions');
+    actions.append(nav, make('span', 'current-clock'), makeNetworkButton(), makeCloseViewButton());
+    header.append(brand, actions);
+    dialog.replaceChildren(header, make('p', '', label));
+    updateClocks();
+  }
+
+  window.navigateMediaView = view => {
+    if (!saved || saving) return;
+    if (editing && view !== 'settings') {
+      if (!back.hidden && !window.confirm(t('Discard unsaved settings?'))) return;
+      closeSettings();
+    }
+    if (view === 'home' || view === 'settings') {
+      if (dialog.open) close(false);
+      if (view === 'settings' && !editing) openSettings();
+      else if (view === 'home') focusHomeSelection();
+      return;
+    }
+    recordingPanel = view === 'recordings';
+    if (dialog.open && data && dialog.querySelector('.guide-details')) {
+      const showList = recordingPanel;
+      render(!showList);
+      if (showList) { showRecordings(); dialog.querySelector('.recording-group button:not(:disabled)')?.focus(); }
+      void refresh();
+      return;
+    }
+    if (!dialog.open) {
+      day ??= midnight(Date.now());
+      renderLoading(t('Programme guide'));
+      dialog.showModal();
+      window.easyTV.setGuideOpen(true);
+      timer = setInterval(() => void refresh(), 60000);
+    } else renderLoading(t('Programme guide'));
+    void refresh(true);
+  };
+
+  function toggle() {
+    if (dialog.open && !recordingPanel) window.navigateMediaView('home');
+    else window.navigateMediaView('guide');
+  }
+  dialog.addEventListener('keydown', e => {
+    if (e.defaultPrevented) return;
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      window.navigateMediaView('home');
+    } else if (!e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey && !e.target.closest('input,textarea,select') && e.key.toLowerCase() === 'h') {
+      e.preventDefault(); window.navigateMediaView('home');
+    } else if (!recordingPanel && !e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey && !e.target.closest('input,textarea,select') && ['t', 'f'].includes(e.key.toLowerCase())) {
+      e.preventDefault();
+      if (e.key.toLowerCase() === 't') { day = midnight(Date.now()); selected = null; render(true); }
+      else { filter = !filter; selected = null; render(); }
+    } else if (e.key.startsWith('Arrow')) {
+      navigateRemoteFocus(e, dialog);
+    }
+  });
+  dialog.addEventListener('cancel', e => { e.preventDefault(); window.navigateMediaView('home'); });
   document.getElementById('guide-button').onclick = toggle;
   window.easyTV.onGuideShortcut(toggle);
-  window.easyTV.onSettingsShortcut(() => { if (dialog.open)
-    close(); });
 })();

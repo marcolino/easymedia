@@ -24,24 +24,11 @@ Download packages from [GitHub Releases](https://github.com/marcolino/easymedia/
 
 Home displays favorites in configurable groups, with logos and optional numeric shortcuts. The last selected station can be restored on startup. Select a tile or enter its number to open a separate fullscreen playback window. The gear button opens Settings. OFF exits the application; operating-system shutdown is the responsibility of the kiosk environment.
 
-### Keyboard controls
+### Keyboard and remote controls
 
-| Key | Action |
-|---|---|
-| 0–9 | Enter a channel number; an OSD displays the digits |
-| Enter / OK | Confirm numeric entry |
-| Backspace | Delete the last pending digit, or recall the previous station |
-| Esc | Cancel numeric entry or return from ordinary streaming |
-| Home | Return from ordinary streaming to Home |
-| PageUp / PageDown | Previous/next navigation (TV numeric order or radio favorites; PageUp advances) |
-| Space | Play/pause in the radio player |
-| F2 | Open Settings |
-| F10 | Exit EasyMedia; inside interactive web services, return to Home instead |
-| F11 | Toggle Home fullscreen |
+See the [remote control setup guide](remotes/README.md) for the RC11 preview shortcuts and a complete FLIRC mapping reference. Use F1–F4 for Home, TV Guide, Recordings and Settings; F12 closes secondary views or safely exits from Home. Press Escape to return from ordinary streaming or secondary views. F11 toggles Home fullscreen.
 
-Numeric entry is confirmed after 1.5 seconds of inactivity, on Enter, or after four digits. TV, radio and services share optional unique numbers from 0 to 9999. Interactive web services receive normal typing, including digits, Backspace and Enter; press F10 to return to Home and press it again to exit EasyMedia. Settings text fields are not channel-selection inputs.
-
-A programmable USB infrared receiver can emit these keyboard commands. Raw infrared integration and physical receiver compatibility are not verified.
+Numeric entry is confirmed after 1.5 seconds of inactivity, on Enter, or after four digits. TV, radio and services share optional unique numbers from 0 to 9999. Interactive web services retain normal typing; press F12 to return to Home. Settings text fields are not channel-selection inputs.
 
 ## Factory favorites
 
@@ -126,7 +113,7 @@ Import replaces the saved configuration rather than merging it. EasyMedia valida
 
 Restore default configuration (at the bottom of Settings) asks for confirmation, backs up the active profile JSON files into `reset-backup-*`, and restarts EasyMedia. It resets favorites, groups, custom entries, playback preferences, language and last station. Browser cookies and DRM data are retained. To restore a backup, close EasyMedia and copy its saved JSON files back into the active profile. The other profile is not affected.
 
-The optional system tray is disabled by default. To enable it for a development launch, use `EASYTV_TRAY=1 npm start`. Closing windows may then leave the application running; OFF/F10 on Home explicitly quits.
+The optional system tray is disabled by default. To enable it for a development launch, use `EASYTV_TRAY=1 npm start`. Closing windows may then leave the application running; OFF/F12 on Home explicitly quits.
 
 ## Development and support
 

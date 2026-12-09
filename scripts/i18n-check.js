@@ -1,21 +1,61 @@
 const fs = require('node:fs');
 const path = require('node:path');
+
 const root = path.join(__dirname, '..', 'src');
 const sync = process.argv.includes('--sync');
 const prune = process.argv.includes('--prune');
 const dryRun = process.argv.includes('--dry-run');
+const verbose = process.argv.includes('--verbose');
+
 if (sync && prune)
   throw new Error('Use --sync and --prune separately');
+
 const overrides = require('../src/locales/translation-overrides.json');
+
 const keys = new Set();
-for (const file of ['main.js', 'renderer/app.js', 'renderer/guide.js', 'renderer/index.html', 'renderer/radio.js', 'renderer/radio.html', 'renderer/tv.js', 'renderer/tv.html']) {
-  const source = fs.readFileSync(path.join(root, file), 'utf8');
-  for (const m of source.matchAll(/\bt\(\s*(['"])(.*?)\1\s*[,)]|data-i18n(?:-title)?="([^"]+)"/g))
-    keys.add(m[2] || m[3]);
+
+function sourceFiles(directory) {
+  return fs.readdirSync(directory, { withFileTypes: true })
+    .flatMap(entry => {
+      const file = path.join(directory, entry.name);
+
+      if (entry.isDirectory()) {
+        return entry.name === 'locales' ? [] : sourceFiles(file);
+      }
+
+      return /\.(js|cjs|mjs|html)$/.test(entry.name)
+        ? [file]
+        : [];
+    });
 }
-// Conditional translation calls cannot be extracted by the literal scanner.
-for (const key of ['TV', 'Radio', 'Exit EasyTV'])
+
+const sources = sourceFiles(root).map(file =>
+  fs.readFileSync(file, 'utf8')
+);
+
+// Extract explicit translation calls and HTML attributes.
+for (const source of sources) {
+  for (const m of source.matchAll(
+    /\bt\(\s*(['"])(.*?)\1\s*[,)]|data-i18n(?:-title)?="([^"]+)"/g
+  )) {
+    keys.add(m[2] || m[3]);
+  }
+}
+
+// Preserve existing keys referenced indirectly in source code.
+const english = require('../src/locales/en.json');
+
+for (const key of Object.keys(english)) {
+  if (sources.some(source => source.includes(key))) {
+    keys.add(key);
+  }
+}
+
+// Explicit conditional translation keys.
+for (const key of ['TV', 'Radio', 'Exit EasyTV']) {
   keys.add(key);
+}
+
 const placeholders = s => [...s.matchAll(/\{(\w+)\}/g)].map(m => m[1]).sort().join(',');
 let errors = 0;
 for (const lang of ['en', 'it', 'fr', 'de']) {
@@ -39,13 +79,27 @@ for (const lang of ['en', 'it', 'fr', 'de']) {
       console.error(lang, 'invalid:', key);
       errors++;
     }
-    else if (lang !== 'en' && data[key] === key && overrides[lang]?.[key] !== key)
+    else if (
+      verbose &&
+      lang !== 'en' &&
+      data[key] === key &&
+      overrides[lang]?.[key] !== key
+    ) {
       console.warn(lang, 'identical to English (review):', key);
+    }
   }
   for (const key of Object.keys(data)) {
     if (keys.has(key))
       continue;
-    console.warn(lang, prune ? (dryRun ? 'would remove:' : 'removing:') : 'possibly unused:', key);
+    if (verbose || prune) {
+      console.warn(
+        lang,
+        prune
+          ? (dryRun ? 'would remove:' : 'removing:')
+          : 'possibly unused:',
+        key
+      );
+    }
     if (prune && !dryRun)
       delete data[key];
   }

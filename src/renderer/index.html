@@ -16,12 +16,12 @@
         </div>
         <h2 id="subtitle" class="media-page-title"></h2>
         <div class="header-actions">
-          <button id="network-status" class="header-button network-status" type="button" aria-label="Network status"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M3 9a14 14 0 0 1 18 0M6 13a9 9 0 0 1 12 0M9 17a4.5 4.5 0 0 1 6 0"/><circle cx="12" cy="20" r="1" fill="currentColor" stroke="none"/></svg></button>
+          <nav id="main-navigation" class="view-navigation" aria-label="Navigation"></nav>
           <span class="current-clock"></span>
-          <button id="guide-button" class="header-button" type="button" title="Programme guide"><span class="raised-header-icon">▤</span></button>
-          <button id="settings-button" class="header-button" type="button" title="Settings">⚙</button>
+          <button id="network-status" class="header-button network-status" type="button" aria-label="Network status"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M3 9a14 14 0 0 1 18 0M6 13a9 9 0 0 1 12 0M9 17a4.5 4.5 0 0 1 6 0"/><circle cx="12" cy="20" r="1" fill="currentColor" stroke="none"/></svg></button>
+          <button hidden id="guide-button" class="header-button" type="button" title="Programme guide"><span class="raised-header-icon">▤</span></button>
+          <button hidden id="settings-button" class="header-button" type="button" title="Settings">⚙</button>
           <button id="power-button" class="header-button power-button" type="button" title="Exit">⏻</button>
-          <button id="settings-close" class="header-button" type="button" data-i18n-title="Close" hidden>×</button>
         </div>
       </header>
     <div id="app-shell">
@@ -35,6 +35,7 @@
           </div>
         </div>
         <h3 data-i18n="General">General</h3>
+        <div class="general-selects">
         <div class="language-row">
           <label for="language-select" data-i18n="Language">Language</label><select id="language-select"></select>
         </div>
@@ -46,6 +47,22 @@
             <option value="light" data-i18n="Light theme">Light</option>
           </select>
         </div>
+        <div class="language-row">
+          <label for="startup-view" data-i18n="At startup">At startup</label>
+          <select id="startup-view">
+            <option value="home" data-i18n="Open Home">Open Home</option>
+            <option value="last" data-i18n="Resume last station">Resume last station</option>
+          </select>
+        </div>
+        </div>
+        <hr class="section-separator">
+        <h3 data-i18n="Remote control">Remote control</h3>
+        <p class="settings-description" data-i18n="Remote setup help">Remote setup help</p>
+        <div class="remote-settings">
+          <button type="button" id="remote-test" data-i18n="Test remote">Test remote</button>
+          <output id="remote-key" aria-live="polite">—</output>
+        </div>
+        <div id="remote-reference" class="remote-reference"></div>
         <hr class="section-separator">
         <h3 data-i18n="Television — catalogue and favorites">Television — catalogue and favorites</h3>
         <p class="settings-description" data-i18n="Select your TV and radio favorites. Groups can be hidden without losing stations.">Select your TV and radio favorites. Groups can be hidden without losing stations.</p>
@@ -113,6 +130,7 @@
         <button id="refresh-epg" type="button" data-i18n="Refresh programme guide" data-i18n-title="Refresh programme guide">Refresh programme guide</button>
         <hr class="section-separator">
         <h3 data-i18n="Recordings">Recordings</h3>
+        <label><input type="checkbox" id="auto-stop-immediate" checked> <span data-i18n="Automatically stop immediate recordings">Automatically stop immediate recordings</span></label>
         <button id="choose-recording-folder" type="button" data-i18n="Recording folder" data-i18n-title="Recording folder">Recording folder</button>
         <div class="reset-profile-section">
           <h3 data-i18n="Configuration">Configuration</h3>
@@ -132,7 +150,9 @@
     </div>
     <script src="epg-ui.js"></script>
     <script src="ui-extras.js"></script>
+    <script src="remote-navigation.js"></script>
     <script src="app.js"></script>
+    <script src="recording-duration.js"></script>
     <script src="guide.js"></script>
   </body>
 </html>

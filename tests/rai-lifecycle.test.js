@@ -10,7 +10,7 @@ const { setTimeout: delay } = require('node:timers/promises');
 const { createRecorder } = require('../src/recording');
 const { mediaTool } = require('../src/media-tools');
 
-for (const action of ['stopAndWait', 'discardRecording', 'stop']) {
+for (const action of ['stopAndWait', 'discardRecording', 'stop', 'interrupt']) {
   test(`H6d3 real FFmpeg ${action}`, { timeout: 25000 }, async t => {
     const executable = mediaTool('ffmpeg');
     if (!path.isAbsolute(executable) || !path.isAbsolute(mediaTool('ffprobe'))) {
@@ -49,7 +49,9 @@ for (const action of ['stopAndWait', 'discardRecording', 'stop']) {
       }
       assert.equal(child.exitCode, null);
       assert.ok(fs.statSync(entry.file).size > 1000);
-      await recorder[action](entry.id);
+      if (action === 'stop') await recorder.stop();
+      else if (action === 'interrupt') await recorder.stop(true);
+      else await recorder[action](entry.id);
       await closed;
       assert.ok(child.exitCode !== null || child.signalCode !== null);
       const entries = createRecorder(root, root, () => null).list().entries;
@@ -57,7 +59,7 @@ for (const action of ['stopAndWait', 'discardRecording', 'stop']) {
         assert.equal(entries.length, 0);
         assert.equal(fs.existsSync(entry.file), false);
       } else {
-        assert.equal(entries[0].status, 'stopped');
+        assert.equal(entries[0].status, action === 'interrupt' ? 'interrupted' : 'stopped');
         assert.equal(entries[0].playable, true);
       }
     } finally {

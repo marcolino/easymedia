@@ -15,7 +15,7 @@ test('recording persists, starts once, writes a file and reports completion', ()
   const options = {
     now: () => time,
     available: () => true,
-    probe: () => 430,
+    probe: () => 910,
     spawn: (_command, args) => {
       launches++;
       child = new EventEmitter();
@@ -27,15 +27,15 @@ test('recording persists, starts once, writes a file and reports completion', ()
   const create = () => createRecorder(root, path.join(root, 'videos'), () => ({ directUrl: 'https://example.org/live' }), options);
   try {
     let recorder = create();
-    recorder.add({ channelId: 'rai1', name: 'Rai 1', title: 'Test', start: 122000, stop: 132000 });
+    recorder.add({ channelId: 'rai1', name: 'Rai 1', title: 'Test', start: 302000, stop: 312000 });
     recorder = create();
     assert.equal(recorder.list().entries[0].status, 'pending');
     time = 2000;
     recorder.tick();
     recorder.tick();
     assert.equal(launches, 1);
-    time = 432000;
-    child.emit('close', 255);
+    time = 912000;
+    child.emit('close', 0);
     const entry = recorder.list().entries[0];
     assert.equal(entry.status, 'completed');
     assert.ok(fs.existsSync(entry.file));
@@ -92,7 +92,7 @@ test('recurring rules persist, match dates and titles, and avoid duplicates', ()
     recorder.syncRules(rows);
     recorder.syncRules(rows);
     assert.equal(recorder.list().entries.length, 1);
-    assert.equal(recorder.list().entries[0].recordStart, start - 120000);
+    assert.equal(recorder.list().entries[0].recordStart, start - 300000);
     recorder.removeRule(recorder.list().rules[0].id);
     assert.equal(recorder.list().entries[0].status, 'cancelled');
     assert.equal(create().list().rules.length, 0);
@@ -201,6 +201,195 @@ test('discard waits for active recording to close before deleting its file', asy
     await pending;
     assert.equal(fs.existsSync(entry.file), false);
     assert.equal(recorder.list().entries.length, 0);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('recording validation must finish before completion; corrupt media fails', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'easymedia-integrity-'));
+  let child, resolveValidation;
+  try {
+    const recorder = createRecorder(root, root, () => ({ directUrl: 'https://example.org/live' }), {
+      now: () => 1000, available: () => true, probe: () => 910,
+      validate: () => new Promise(resolve => { resolveValidation = resolve; }),
+      spawn: (_command, args) => {
+        assert.ok(args.includes('+faststart'));
+        assert.ok(!args.includes('aac_adtstoasc'));
+        child = new EventEmitter();
+        child.stdin = new PassThrough();
+        fs.writeFileSync(args.at(-1), 'test video');
+        return child;
+      }
+    });
+    const entry = recorder.add({ channelId: 'tv8', name: 'TV8', title: 'Test', start: 1000, stop: 131000 }).entries[0];
+    child.emit('close', 0);
+    assert.equal(recorder.list().entries[0].status, 'recording');
+    const waiting = recorder.stopAndWait(entry.id);
+    resolveValidation(false);
+    await waiting;
+    assert.equal(recorder.list().entries[0].status, 'failed');
+    assert.equal(recorder.list().entries[0].playable, false);
+    assert.equal(createRecorder(root, root, () => null).list().entries[0].status, 'failed');
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test('unexpected nonzero exit cannot produce a completed recording', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'easymedia-exit-'));
+  let child;
+  try {
+    const recorder = createRecorder(root, root, () => ({ directUrl: 'https://example.org/live' }), {
+      now: () => 1000, available: () => true, probe: () => 910, validate: () => true,
+      spawn: (_command, args) => {
+        child = new EventEmitter();
+        child.stdin = new PassThrough();
+        fs.writeFileSync(args.at(-1), 'test video');
+        return child;
+      }
+    });
+    recorder.add({ channelId: 'tv8', name: 'TV8', title: 'Test', start: 1000, stop: 131000 });
+    child.emit('close', 1);
+    assert.equal(recorder.list().entries[0].status, 'partial');
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test('configured margins persist and graceful shutdown marks playable recording interrupted', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'easymedia-rc5-'));
+  let child;
+  try {
+    const recorder = createRecorder(root, root, () => ({ directUrl: 'https://example.org/live' }), {
+      now: () => 1000, available: () => true, probe: () => 12,
+      spawn: (_command, args) => {
+        child = new EventEmitter();
+        child.stdin = new PassThrough();
+        child.stdout = new PassThrough();
+        child.stderr = new PassThrough();
+        fs.writeFileSync(args.at(-1), 'video');
+        return child;
+      }
+    });
+    recorder.setMargins(5, 10);
+    const entry = recorder.add({ channelId: 'la7', name: 'LA7', title: 'Test', start: 1000, stop: 90000 }).entries[0];
+    assert.equal(entry.recordStop, 690000);
+    child.stdout.write('out_time_us=1000000\n');
+    child.stderr.write('test https://example.org/private\n');
+    const done = recorder.stop(true);
+    assert.equal(child.stdin.writableEnded, true);
+    child.emit('close', 0);
+    await done;
+    const result = recorder.list().entries[0];
+    assert.equal(result.status, 'interrupted');
+    assert.equal(result.playable, true);
+    assert.equal(result.attempts[0].firstMediaAt, 1000);
+    assert.equal(result.attempts[0].stderr.trim(), 'test [URL]');
+    assert.deepEqual(recorder.list().margins, { pre: 5, post: 10 });
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test('watchdog records stalled and resumed media without stopping the process', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'easymedia-watchdog-'));
+  let time = 1000;
+  let child;
+  try {
+    const recorder = createRecorder(root, root, () => ({ directUrl: 'https://example.org/live' }), {
+      now: () => time, available: () => true, probe: () => 10, watchdogInterval: 5,
+      spawn: (_command, args) => {
+        child = new EventEmitter();
+        child.stdin = new PassThrough();
+        child.stdout = new PassThrough();
+        child.stderr = new PassThrough();
+        fs.writeFileSync(args.at(-1), 'video');
+        return child;
+      }
+    });
+    recorder.add({ channelId: 'la7', name: 'LA7', title: 'Test', start: 1000, stop: 90000 });
+    child.stdout.write('out_time_us=1000000\n');
+    time += 61000;
+    await new Promise(resolve => setTimeout(resolve, 25));
+    const attempt = recorder.list().entries[0].attempts[0];
+    assert.equal(attempt.stalls.length, 1);
+    assert.equal(attempt.stalls[0].prolonged, true);
+    assert.equal(child.stdin.writableEnded, false);
+    child.stdout.write('out_time_us=2000000\n');
+    assert.equal(attempt.stalls[0].resumedAt, time);
+    child.emit('close', 0);
+    const result = recorder.list().entries[0];
+    assert.equal(result.mediaDuration, 10);
+    assert.equal(result.error, 'Insufficient media duration');
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test('recovery preserves a usable segment and stops retrying on user request', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'easymedia-recovery-'));
+  let child;
+  let launches = 0;
+  let time = 1000;
+  try {
+    const recorder = createRecorder(root, root, () => ({ directUrl: 'https://example.org/live' }), {
+      now: () => time, available: () => true, probe: filename => fs.existsSync(filename) ? 10 : 0,
+      recovery: true, retryDelays: [5],
+      spawn: (_command, args) => {
+        launches++;
+        child = new EventEmitter();
+        child.stdin = new PassThrough();
+        child.stderr = new PassThrough();
+        if (launches === 1) fs.writeFileSync(args.at(-1), 'first segment');
+        return child;
+      }
+    });
+    const entry = recorder.add({ channelId: 'la7', name: 'LA7', title: 'Recovery', start: 1000, stop: 90000 }).entries[0];
+    time += 10000;
+    child.emit('close', 0);
+    assert.equal(recorder.list().entries[0].status, 'recording');
+    await new Promise(resolve => setTimeout(resolve, 25));
+    assert.equal(launches, 2);
+    assert.ok(fs.existsSync(entry.file));
+    recorder.stopRecording(entry.id);
+    child.emit('close', 0);
+    const result = recorder.list().entries[0];
+    assert.equal(result.status, 'stopped');
+    assert.equal(result.file, entry.file);
+    assert.equal(result.playable, true);
+    assert.equal(result.attempts.length, 2);
+    recorder.deleteRecording(entry.id);
+    assert.equal(fs.existsSync(entry.file), false);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test('LA7 compatibility is limited to the exact factory input', () => {
+  const { recordingInputArgs } = require('../src/recording');
+  const la7 = require('../src/config/tvs.json').find(c => c.id === 'la7');
+  assert.ok(recordingInputArgs(la7, la7.directUrl).includes('-extension_picky'));
+  assert.ok(!recordingInputArgs(la7, la7.directUrl).includes('-allowed_extensions'));
+  assert.ok(!recordingInputArgs(la7, 'https://example.org/live').includes('-extension_picky'));
+  assert.ok(!recordingInputArgs({ ...la7, id: 'custom-la7' }, la7.directUrl).includes('-extension_picky'));
+  assert.ok(!recordingInputArgs({ ...la7, directUrl: 'https://example.org/live' }, la7.directUrl).includes('-extension_picky'));
+});
+
+test('immediate manual recording omits time limit and persists preference', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'easymedia-immediate-'));
+  let child;
+  let args;
+  try {
+    const recorder = createRecorder(root, root, () => ({ directUrl: 'https://example.org/live' }), {
+      now: () => 1000, available: () => true, probe: () => 12,
+      spawn: (_command, input) => {
+        args = input;
+        child = new EventEmitter();
+        child.stdin = new PassThrough();
+        fs.writeFileSync(args.at(-1), 'video');
+        return child;
+      }
+    });
+    assert.equal(recorder.list().autoStopImmediate, true);
+    recorder.setAutoStopImmediate(false);
+    const entry = recorder.add({ channelId: 'la7', name: 'LA7', title: 'Test', start: 0, stop: 90000, immediate: true, manualStop: true }).entries[0];
+    assert.equal(entry.recordStart, 1000);
+    assert.ok(!args.includes('-t'));
+    recorder.stopRecording(entry.id);
+    child.emit('close', 0);
+    assert.equal(recorder.list().entries[0].status, 'stopped');
+    assert.equal(recorder.list().autoStopImmediate, false);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }

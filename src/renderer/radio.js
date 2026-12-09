@@ -34,6 +34,7 @@
   else
     recoverLogo();
   let audio, hls, context, analyser, retry, generation = 0, wanted = true, cors = true;
+  let volume = 1, muted = false;
   const canvas = $('wave'), ctx = canvas.getContext('2d');
 
   function draw() {
@@ -80,6 +81,8 @@
       return;
     const token = generation;
     audio = new Audio();
+    audio.volume = volume;
+    audio.muted = muted;
     if (cors)
       audio.crossOrigin = 'anonymous';
 
@@ -163,9 +166,23 @@
     $(id).onclick = action;
   }
   document.addEventListener('keydown', e => {
-    if (e.code === 'Space' && e.target.tagName !== 'BUTTON') {
+    if (e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return;
+    const key = e.key.toLowerCase();
+    if (['arrowup','arrowright','arrowdown','arrowleft'].includes(key)) {
       e.preventDefault();
-      toggle();
+      const increase = key === 'arrowup' || key === 'arrowright';
+      volume = Math.max(0, Math.min(1, volume + (increase ? .05 : -.05)));
+      if (increase) muted = false;
+      if (audio) { audio.volume = volume; audio.muted = muted; }
+      status(`${Math.round(volume * 100)}%`);
+      return;
+    }
+    if (e.repeat) return;
+    if (key === 'm') {
+      e.preventDefault(); muted = !muted; if (audio) audio.muted = muted;
+      status(muted ? t('Mute') : `${Math.round(volume * 100)}%`);
+    } else if (key === ' ' && e.target.tagName !== 'BUTTON' || key === 'p' && !wanted) {
+      e.preventDefault(); toggle();
     }
   });
   window.addEventListener('pagehide', () => {

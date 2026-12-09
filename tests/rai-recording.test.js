@@ -59,6 +59,7 @@ test('H6d2 local HLS traverses the real recording manager and persists playable 
     });
     recorder.add({ channelId: 'rai1', name: 'Rai 1', title: 'Fixture', start: 1000, stop: 3000 });
     assert.equal(await closed, 0);
+    await recorder.stopAndWait(recorder.list().entries[0].id);
     const entry = recorder.list().entries[0];
     assert.equal(entry.status, 'partial'); // The normal five-minute post-margin applies.
     assert.equal(entry.playable, true);
