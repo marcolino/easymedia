@@ -155,8 +155,8 @@ test('classifies identity AES-128 separately from nonidentity encryption', async
 });
 
 
-test('diagnostic accepts the nine exact observed CDN hosts', async () => {
-  for (const name of ['raitre', 'raiquattro', 'raicinque', 'raimovie', 'raipremium', 'raigulp', 'raiyoyo', 'raisport', 'raiscuola']) {
+test('diagnostic accepts the eleven exact observed CDN hosts', async () => {
+  for (const name of ['raidue', 'raivisualradio', 'raitre', 'raiquattro', 'raicinque', 'raimovie', 'raipremium', 'raigulp', 'raiyoyo', 'raisport', 'raiscuola']) {
     const url = `https://${name}1-push.cdn.netrw.it/live.m3u8`;
     const result = await resolveRaiPlay(page, { inspectProtection: true, fetcher: fixture([
       new Response(`<Mediapolis><url type="content">${url}</url></Mediapolis>`),
@@ -167,7 +167,7 @@ test('diagnostic accepts the nine exact observed CDN hosts', async () => {
 });
 
 test('rejects other CDN hosts and keeps new hosts diagnostic-only', async () => {
-  for (const [host, inspectProtection] of [['unknown.cdn.netrw.it', true], ['raitre1-push.cdn.netrw.it.example.org', true], ['raitre1-push.cdn.netrw.it', false]]) {
+  for (const [host, inspectProtection] of [['unknown.cdn.netrw.it', true], ['raitre1-push.cdn.netrw.it.example.org', true], ['raitre1-push.cdn.netrw.it', false], ['raidue1-push.cdn.netrw.it', false], ['raivisualradio1-push.cdn.netrw.it', false]]) {
     await assert.rejects(resolveRaiPlay(page, { inspectProtection, fetcher: fixture([
       new Response(`<Mediapolis><url type="content">https://${host}/live.m3u8</url></Mediapolis>`)
     ]) }), /Unexpected media origin/);

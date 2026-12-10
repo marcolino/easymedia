@@ -40,6 +40,8 @@ async function discoverRaiPlay(page, { fetcher = globalThis.fetch } = {}) {
 
 const diagnosticHosts = new Set([
   'raitre1-push.cdn.netrw.it',
+  'raidue1-push.cdn.netrw.it',
+  'raivisualradio1-push.cdn.netrw.it',
   'raiquattro1-push.cdn.netrw.it',
   'raicinque1-push.cdn.netrw.it',
   'raimovie1-push.cdn.netrw.it',
