@@ -1,0 +1,8 @@
+#volume-osd { position: fixed; right: 4vw; bottom: 5vh; padding: 14px 22px; background: #000c; color: white; border-radius: 12px; font-size: clamp(18px, 4vh, 42px); display: flex; align-items: center; gap: .4em; z-index: 100; pointer-events: none; }
+#volume-osd[hidden] { display: none; }
+#volume-osd svg { width: 1.3em; height: 1.3em; flex: none; }
+#volume-osd .volume-meter { display: block; width: clamp(110px, 17vw, 260px); height: .32em; background: #ffffff40; border-radius: .16em; overflow: hidden; }
+#volume-osd .volume-fill { display: block; height: 100%; background: white; transition: width .12s ease; }
+#volume-osd .volume-meter.muted .volume-fill { opacity: .35; }
+.playback-audio-warning { position: fixed; top: 4vh; left: 50%; transform: translateX(-50%); max-width: 80vw; padding: 14px 20px; background: #222e; color: white; border-radius: 8px; z-index: 101; font: 18px system-ui, sans-serif; text-align: center; pointer-events: none; }
+#volume-osd svg [hidden] { display: none; }

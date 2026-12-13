@@ -131,12 +131,7 @@ function renderUndo(model) {
       await api.action(job.id, 'undo');
       await refresh();
     };
-    const progress = document.createElement('div');
-    progress.className = 'delete-countdown';
-    const fill = document.createElement('div');
-    progress.append(fill);
-    const remaining = Math.max(0, Math.min(7000, job.deadline - Date.now()));
-    fill.animate([{ transform: `scaleX(${remaining / 7000})` }, { transform: 'scaleX(0)' }], { duration: remaining, fill: 'forwards', easing: 'linear' });
+    const progress = createToastCountdown(7000, job.deadline - Date.now());
     const close = document.createElement('button');
     close.textContent = '×';
     close.title = model.deleteNow;
@@ -146,7 +141,7 @@ function renderUndo(model) {
       await api.action(job.id, 'commit-delete');
       await refresh();
     };
-    toast.append(label, undo, close, progress);
+    toast.append(label, undo, progress, close);
     stack.append(toast);
   }
 }

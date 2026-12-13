@@ -1,3 +1,49 @@
+## 1.3.0
+
+- Universal remote profiles: Keyboard, STRONG and custom mappings, context-sensitive actions, full-grid configuration, import/export and key testing.
+- Direct system volume control for native TV, radio and recording playback on Linux, Windows and macOS, with internal fallback and a proportional volume OSD. No automatic volume changes at startup or exit.
+- Improved recording feedback, guide selection and scheduling, LA7 preflight compatibility, disk-space indicator and compact diagnostics. A failed preliminary stream check explicitly leaves the recording scheduled.
+- Compact circular timeout indicators for notifications and undo toasts. Recording engine and original audio capture unchanged.
+- Linux interactive validation completed through RC2; Windows and macOS runtime and system-volume behaviour still require platform testing. Native RAI recording remains disabled.
+
+## 1.3.0-rc.2
+
+- Align recording preflight input options with the recorder, including the existing narrowly scoped LA7 compatibility fix. Skip preliminary probes for recordings already due; keep future requests scheduled if a probe fails.
+- Show actual recording failures in the guide, clear the scheduled marker when the request becomes terminal, and enlarge the Direct TV recording error message.
+- Preserve the recording engine and remote/volume behaviour.
+
+## 1.3.0-rc.1
+
+- Prefill built-in and saved remote profiles in the configuration grid; keep shared actions adjacent, hide keyboard hints and reserve space for green capture confirmation. New profiles start unassigned.
+- Match the profile selector to other Settings selectors; improve recording disk-space legend spacing and prefix recording failures with a translated message.
+- Preserve direct system volume control and the recording engine. No additional public remote presets.
+
+## 1.3-H5f (development)
+
+- Replace the sequential remote setup popup with a responsive grid of all actions, editable keycaps, suggested keyboard hints, gold active state and green captured state. Retain conflict checks, automatic advancement and partial profiles.
+- Keep direct system volume changes after exit; use a milder twenty-step volume curve.
+- Show a labelled recording disk-space legend with green available space, align viewing progress and duration, and collapse raw diagnostics outside diagnostic mode.
+- Clear recording errors after five seconds. No recording engine changes.
+- Keep Keyboard, STRONG and custom profiles; no additional public presets planned.
+
+## 1.3-H5e (development)
+
+- Direct TV recording feedback: pending spinner, media-start confirmation, persistent recording indicator and inline errors; hide alternate playback buttons after successful playback.
+- Nonlinear twenty-step system/internal volume and proportional OSD bar; no frontend lifecycle mixer writes.
+- Recording filesystem occupancy, default Play focus, diagnostics copy button restricted to diagnostics mode, and selectable diagnostics text.
+- Refine remote keycap border and channel banner fade.
+
+## 1.3-H2 (development)
+
+- Add IR Setup wizard with editable button names, captured keys, conflict checks, review and persistent custom profiles.
+- Separate navigation and playback actions; STRONG uses blue for Guide, green for Settings, horizontal arrows for native TV volume and vertical arrows for channel changes.
+- Custom profile dispatch and complete cross-player navigation remain future milestones.
+
+## 1.3-H1 (development)
+
+- Add persistent remote profile schema and selectable Keyboard and STRONG reference presets.
+- Keep existing shortcut dispatch unchanged; custom mapping and setup wizard follow in later milestones.
+
 ## 1.2.2-RC11 (preview)
 
 - Preserve guide programme selection and restore recording actions on navigation; dim unavailable live actions.

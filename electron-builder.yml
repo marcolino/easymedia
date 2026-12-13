@@ -1,6 +1,8 @@
 appId: it.easytv.app
 productName: EasyMedia
 executableName: easymedia
+asarUnpack:
+  - src/system-volume.ps1
 beforePack: ./scripts/verify-media-tools.cjs
 
 electronDownload:

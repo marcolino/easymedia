@@ -13,5 +13,17 @@ function recordingDurationModel(entry, now) {
   if (!Number.isFinite(seconds)) return { text: '—', percent: null };
   return { text: adaptive(seconds) + (total > 0 ? ` / ${standard(total)}` : ''), percent: total > 0 ? Math.min(100, Math.max(0, seconds / total * 100)) : null };
 }
-if (typeof module !== 'undefined') module.exports = { recordingDurationModel };
-if (typeof window !== 'undefined') window.recordingDurationModel = recordingDurationModel;
+// The guide marker means an outstanding request, not a successful capture.
+// Prefer any outstanding request over historical failures of the same broadcast.
+function recordingProgrammeState(entries, channelId, start) {
+  const matches = entries.filter(entry => entry.channelId === channelId && entry.start === start);
+  const active = matches.find(entry => ['pending', 'recording'].includes(entry.status));
+  const latest = matches.at(-1);
+  return { active, failure: !active && latest?.status === 'failed' ? latest : null };
+}
+
+if (typeof module !== 'undefined') module.exports = { recordingDurationModel, recordingProgrammeState };
+if (typeof window !== 'undefined') {
+  window.recordingDurationModel = recordingDurationModel;
+  window.recordingProgrammeState = recordingProgrammeState;
+}

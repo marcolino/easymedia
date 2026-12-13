@@ -1,5 +1,7 @@
 const video = document.querySelector('video');
-const source = new URLSearchParams(location.search).get('file');
+const params = new URLSearchParams(location.search);
+const source = params.get('file');
+video.volume = Math.max(0, Math.min(1, Number(params.get('volume') ?? 1) || 0));
 
 if (source && new URL(source).protocol === 'file:') {
   video.src = source;
@@ -17,17 +19,18 @@ video.addEventListener('timeupdate', () => {
 for (const event of ['pause', 'ended', 'seeked']) video.addEventListener(event, reportProgress);
 window.addEventListener('pagehide', reportProgress);
 
-document.addEventListener('keydown', event => {
-  if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
-  const key = event.key.toLowerCase();
-  if (key === 'arrowup' || key === 'arrowdown') {
-    event.preventDefault(); video.volume = Math.max(0, Math.min(1, video.volume + (key === 'arrowup' ? .05 : -.05))); return;
+window.onRecordingRemoteAction(action => {
+  if (action === 'volume-up' || action === 'volume-down') {
+    video.volume = Math.max(0, Math.min(1, video.volume + (action === 'volume-up' ? .05 : -.05)));
+    if (action === 'volume-up') video.muted = false;
+  } else if (action === 'mute') {
+    video.muted = !video.muted;
+  } else if (['rewind', 'forward'].includes(action) && Number.isFinite(video.duration)) {
+    video.currentTime = Math.max(0, Math.min(video.duration, video.currentTime + (action === 'rewind' ? -10 : 10)));
+  } else if (action === 'play') {
+    void video.play().catch(console.error);
+  } else if (action === 'pause') {
+    if (video.paused) void video.play().catch(console.error);
+    else video.pause();
   }
-  if (['j', 'k', 'arrowleft', 'arrowright'].includes(key) && Number.isFinite(video.duration)) {
-    event.preventDefault(); video.currentTime = Math.max(0, Math.min(video.duration, video.currentTime + (['j', 'arrowleft'].includes(key) ? -10 : 10))); return;
-  }
-  if (event.repeat) return;
-  if (key === 'm') { event.preventDefault(); video.muted = !video.muted; }
-  if (key === 'p') { event.preventDefault(); void video.play().catch(console.error); }
-  if (key === ' ') { event.preventDefault(); if (video.paused) void video.play().catch(console.error); else video.pause(); }
 });

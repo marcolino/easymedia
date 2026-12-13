@@ -15,6 +15,7 @@ EasyMedia brings live television, internet radio and official streaming websites
 - **Discover:** search IPTV-org and Radio Browser catalogues or add your own URLs.
 - **Plan:** XMLTV programme guide and scheduled viewing.
 - **Record:** immediate, scheduled and recurring recordings of eligible streams using bundled FFmpeg.
+- **Remote control:** configure your own keyboard-emulating remote, share profiles, and control native playback volume. See the [remote setup guide](docs/remotes/README.md).
 - **Personalize:** light/dark appearance, configuration export/import and English, Italian, French and German interfaces.
 - **Streaming services:** open official websites, using your own account where required.
 
@@ -25,13 +26,13 @@ Visit [GitHub Releases](https://github.com/marcolino/easymedia/releases) for ava
 | Platform                    | Packages      | Status                                                    |
 | --------------------------- | ------------- | --------------------------------------------------------- |
 | Linux x64                   | DEB, AppImage | Ubuntu development tested                                 |
-| Windows x64                 | EXE installer | Build verified; 1.2 runtime verification pending          |
+| Windows x64                 | EXE installer | 1.3 runtime verification pending          |
 | macOS Intel / Apple Silicon | DMG, ZIP      | Experimental; unsigned, not notarized; runtime unverified |
 
 On Ubuntu/Debian, install the downloaded DEB (substitute its actual filename):
 
 ```bash
-sudo apt install ./easymedia_1.2.0_amd64.deb
+sudo apt install ./easymedia_1.3.0_amd64.deb
 ```
 
 Windows users can run the downloaded installer. See the [user guide](docs/user-guide.md) for controls, settings and platform notes.
@@ -48,7 +49,7 @@ Windows users can run the downloaded installer. See the [user guide](docs/user-g
 
 ## What to know
 
-Stream availability and programme coverage depend on providers. Some services require subscriptions. EasyMedia does not bypass authentication, DRM or geographical restrictions. Record only content you are authorized to record. Native RaiPlay recording is not enabled in 1.2.0; some RaiPlay channels have known playback or guide limitations. Physical FLIRC testing and configurable remote-control navigation are planned, not current release features.
+Stream availability and programme coverage depend on providers. Some services require subscriptions. EasyMedia does not bypass authentication, DRM or geographical restrictions. Record only content you are authorized to record. Native RaiPlay recording is not enabled; some RaiPlay channels have known playback or guide limitations. Configurable remote profiles and system-volume control have been tested interactively on Ubuntu with FLIRC; Windows and macOS runtime validation remains pending.
 
 ## Development and feedback
 

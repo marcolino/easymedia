@@ -62,7 +62,7 @@ button {
   white-space: nowrap;
   opacity: 0;
   text-shadow: 0 2px 12px #0005;
-  transition: opacity .5s;
+  transition: opacity .7s;
 }
 #channel-banner.visible {
   opacity: .75;
@@ -170,3 +170,12 @@ body, button, input, select, textarea {
 
 #record-now { color: #e85b5b; }
 #record-now[hidden] { display: none; }
+
+#record-indicator { position: fixed; top: 16px; right: 16px; width: 20px; height: 20px; border-radius: 50%; background: #ff2020; opacity: .4; pointer-events: none; z-index: 20; }
+#record-indicator[hidden], #overlay button[hidden] { display: none; }
+#overlay { padding-right: 48px; }
+#recording-status { color: #ff8585; font-weight: 600; font-size: 1.35em; line-height: 1.3; overflow-wrap: anywhere; }
+#recording-status:empty { display: none; }
+#record-now.record-busy::before { content: ''; display: inline-block; width: .85em; height: .85em; margin-right: .4em; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; vertical-align: middle; animation: loading-spin .75s linear infinite; }
+:root[data-theme="light"] #recording-status { color: #a52222; }
+@media (prefers-color-scheme: light) { :root[data-theme="system"] #recording-status { color: #a52222; } }

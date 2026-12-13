@@ -1,6 +1,7 @@
 // Persistent preferences. Catalogue files remain read-only.
 const fs = require('node:fs');
 const path = require('node:path');
+const { normalizeRemoteConfig } = require('./renderer/remote-profiles');
 
 function createPreferences(app, tvs, radios) {
   const file = path.join(app.getPath('userData'), 'settings.json');
@@ -10,6 +11,8 @@ function createPreferences(app, tvs, radios) {
     language: 'auto',
     theme: 'system',
     startupView: 'home',
+    maximizeSystemVolume: true,
+    remote: normalizeRemoteConfig(),
     tvPlayback: {},
     lastStation: null,
     favorites: { tv: tvs.filter(x => !x.source && x.favorite !== false).map(x => x.id), radio: radios.filter(x => x.favorite === true).map(x => x.id) },
@@ -29,6 +32,8 @@ function createPreferences(app, tvs, radios) {
     data.language = raw.language;
     data.theme = raw.theme;
     data.startupView = raw.startupView;
+    data.maximizeSystemVolume = raw.maximizeSystemVolume !== false;
+    data.remote = raw.remote;
     data.tvPlayback = raw.tvPlayback;
     const last = raw.lastStation ?? (raw.lastChannelId ? { type: 'tv', id: raw.lastChannelId } : null);
     if (last && last.type === 'tv' && tvIds.has(last.id))
@@ -125,7 +130,7 @@ function createPreferences(app, tvs, radios) {
         (mode === 'auto' && station.url && station.directUrl))
         tvPlayback[station.id] = mode;
     }
-    return { tvPlayback, startupView: value.startupView === 'last' ? 'last' : 'home', theme: ['dark', 'light', 'system'].includes(value.theme) ? value.theme : 'system', language: ['auto', 'en', 'it', 'fr', 'de'].includes(value.language) ? value.language : 'auto', lastStation: validLast, favorites, groups, knownTvIds: tvs.map(x => x.id) };
+    return { maximizeSystemVolume: value.maximizeSystemVolume !== false, tvPlayback, remote: normalizeRemoteConfig(value.remote), startupView: value.startupView === 'last' ? 'last' : 'home', theme: ['dark', 'light', 'system'].includes(value.theme) ? value.theme : 'system', language: ['auto', 'en', 'it', 'fr', 'de'].includes(value.language) ? value.language : 'auto', lastStation: validLast, favorites, groups, knownTvIds: tvs.map(x => x.id) };
   }
 
   function write(next) {

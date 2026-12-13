@@ -299,7 +299,7 @@ button:focus-visible, input:focus-visible {
   gap: 16px;
   margin: 12px 0;
 }
-.language-row select {
+.language-row select, #remote-profile {
   background: var(--em-222a38, #222a38);
   color: var(--em-text, #fff);
   border: 1px solid var(--em-525c6f, #525c6f);
@@ -307,7 +307,7 @@ button:focus-visible, input:focus-visible {
   padding: 8px;
   font: inherit;
 }
-.language-row select:focus-visible {
+.language-row select:focus-visible, #remote-profile:focus-visible {
   outline: 2px solid var(--em-58d68d, #58d68d);
 }
 .radio-search-row {
@@ -575,20 +575,6 @@ button:focus-visible, input:focus-visible {
   border-radius: 8px;
   overflow: hidden;
   box-shadow: 0 4px 20px #0006;
-}
-.undo-progress {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  height: 3px;
-  background: #75d6a0;
-  width: 100%;
-  animation: undo-time 7s linear forwards;
-}
-@keyframes undo-time {
-  to {
-    width: 0;
-  }
 }
 #manual-radio-panel {
   margin-bottom: 20px;
@@ -1209,9 +1195,88 @@ body button:focus-visible, body input:focus-visible, body select:focus-visible, 
 .view-navigation .view-nav-button:focus-visible { outline: 2px solid var(--nav-active-border, #c99a45); outline-offset: 2px; }
 .remote-settings { display: flex; align-items: center; gap: 14px; margin: 10px 0; }
 #remote-key { font-family: monospace; font-weight: 600; }
-.remote-reference { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; align-items: center; font-size: .85rem; }
+.remote-reference { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 2fr); gap: 6px 16px; align-items: center; font-size: .85rem; }
 .remote-reference kbd { color: inherit; }
 
 /* Keep the active and inactive navigation boxes the same size. */
 .view-nav-button, #epg-guide .view-navigation .view-nav-button:not(.guide-programme) { border-width: 2px; }
 @media (max-width: 760px) { #epg-guide { padding: 8px; } }
+.remote-wizard { max-width: min(620px, 90vw); max-height: 85vh; overflow: auto; }
+.remote-wizard label { display: flex; flex-direction: column; gap: 6px; margin: 12px 0; }
+.remote-wizard output { display: block; font-family: monospace; margin: 12px 0; }
+.remote-wizard-controls { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+
+#settings-page { padding-left: 12px; padding-right: 16px; }
+.remote-settings { flex-wrap: wrap; }
+.remote-wizard { font-size: 1.15rem; padding: 24px; }
+.remote-wizard button, .remote-wizard input { font-size: inherit; }
+.remote-wizard label { flex-direction: row; align-items: center; }
+.remote-wizard .remote-keycap { width: auto; max-width: 45%; border-radius: 14px; }
+.remote-nav-hint { font-size: 10px; }
+.remote-nav-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; flex: none; }
+
+.remote-capture { padding: 14px 0; background: transparent; text-align: center; cursor: pointer; }
+.remote-wizard .settings-description { min-height: 1.5em; color: #58a66b; }
+
+/* H3b: settings use the available viewport without Home's zoom. */
+#app-shell:has(#settings-page:not([hidden])) { padding: 8px clamp(12px, 4vw, 72px) 12px; }
+#settings-page { padding: 8px 8px 12px; }
+.remote-wizard { width: min(580px, 90vw); }
+.remote-wizard .remote-keycap { text-align: center; box-shadow: 0 1px 2px #0002; }
+.remote-wizard .remote-capture { text-align: left; font-size: .9em; font-style: italic; background: transparent; border: 0; box-shadow: none; padding: 8px 0; }
+.remote-wizard .remote-received-label { font-size: .9em; }
+.remote-wizard output { font-weight: 700; min-height: 1.5em; overflow-wrap: anywhere; }
+.remote-wizard-controls { gap: 12px; margin-top: 20px; }
+
+/* H3c: readable settings at native scale, without changing margins. */
+#settings-page { font-size: 18px; }
+#settings-page h3, #settings-page .settings-toolbar h2 { font-size: 22px; }
+#settings-page label, #settings-page .language-row label,
+#settings-page .remote-reference, #settings-page .catalogue-item,
+#settings-page .member-choice, #settings-page .visible-label { font-size: 16px; }
+#settings-page .settings-description, #settings-page .group-type { font-size: 14px; }
+#settings-page button, #settings-page input, #settings-page select { font-size: 16px; }
+#settings-page .language-row select, #settings-page .general-selects select, #settings-page #remote-profile {
+  font-size: 16px; height: auto; min-height: 32px; padding: 4px 7px;
+}
+#settings-page .remote-reference kbd { font-size: inherit; }
+
+/* H4: match the recordings view's 20px base typography. */
+#settings-page, #settings-page label, #settings-page .language-row label,
+#settings-page .remote-reference, #settings-page .catalogue-item,
+#settings-page .member-choice, #settings-page .visible-label,
+#settings-page .settings-description, #settings-page .group-type,
+#settings-page button, #settings-page input, #settings-page select,
+#settings-page .general-selects select, #settings-page .language-row select, #settings-page #remote-profile { font-size: 20px; }
+#settings-page h3 { font-size: 25px; }
+.remote-nav-dot { margin-inline-start: 5px; }
+#settings-page h3 + .settings-description,
+#settings-page #groups-panel > summary,
+#settings-page .catalogue .tv-playback-mode { font-size: 20px; }
+#settings-page .settings-toolbar h2 { font-size: 25px; }
+
+.remote-wizard .remote-keycap { border-color: color-mix(in srgb, currentColor 22%, transparent); }
+
+/* H5f: compact full-catalogue remote configuration. */
+.remote-wizard.remote-grid-wizard { box-sizing: border-box; width: min(1220px, 96vw); max-width: 96vw; max-height: 94vh; padding: 14px 22px; background: var(--em-202631, #202631); color: var(--em-text, #e5e9f1); border: 1px solid var(--em-465063, #465063); border-radius: 10px; font-size: 16px; }
+.remote-grid-wizard[open] { display: flex; flex-direction: column; gap: 5px; overflow: hidden; }
+.remote-grid-wizard h3, .remote-grid-intro { margin: 0; }
+.remote-grid-intro { font-size: .88em; line-height: 1.35; }
+.remote-grid-count { font-variant-numeric: tabular-nums; font-weight: 600; }
+.remote-grid-wizard .remote-grid-capture { padding: 3px 0; font-size: 1em; outline: none; }
+.remote-grid-message { flex: 0 0 2.6em; min-height: 2.6em; line-height: 1.3; font-size: .9em; overflow: auto; }
+.remote-grid-message.registered { color: #58a66b; font-weight: 600; }
+.remote-action-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; overflow: auto; min-height: 100px; padding: 3px; align-content: start; }
+.remote-action-card { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px 8px; align-items: center; padding: 4px 9px; border-radius: 6px; background: var(--em-28313f, #28313f); min-width: 0; }
+.remote-action-card.current { background: color-mix(in srgb, #c99a45 45%, var(--em-28313f, #28313f)); }
+.remote-grid-wizard .remote-action-label { grid-column: 1 / -1; text-align: left; font-weight: 600; font-size: .88em; line-height: 1.25; padding: 0; border: 0; box-shadow: none; background: transparent; color: inherit; white-space: normal; }
+.remote-grid-wizard .remote-action-card .remote-keycap { box-sizing: border-box; min-width: 0; width: 100%; max-width: none; padding: 2px 6px; border: 1px solid color-mix(in srgb, currentColor 12%, transparent); border-radius: 9px; background: var(--em-303948, #303948); color: inherit; font-size: .88em; box-shadow: 0 1px 2px #0001; }
+.remote-grid-wizard .remote-action-card .remote-keycap.assigned { background: #407a57; color: #fff; }
+.remote-grid-wizard .remote-action-card .remote-keycap[aria-invalid="true"] { outline: 1px solid #d65353; }
+@media (max-width: 1000px) { .remote-action-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 480px) { .remote-action-grid { grid-template-columns: minmax(0, 1fr); } }
+.remote-grid-wizard .remote-wizard-controls { margin-top: 5px; flex: none; }
+.remote-grid-wizard label { margin: 4px 0; }
+
+.remote-grid-wizard .remote-wizard-controls button { border: 1px solid var(--em-465063, #465063); background: var(--em-303948, #303948); color: inherit; border-radius: 6px; padding: 5px 12px; }
+.remote-grid-wizard .remote-wizard-controls button:disabled { opacity: .4; }

@@ -201,11 +201,8 @@
 #epg-guide .guide-current, #epg-guide .guide-selected { color: white; }
 #epg-guide .guide-current.guide-recorded, #epg-guide .guide-selected.guide-recorded { color: #e7c56a; }
 
-.recording-delete-progress { width: 100%; height: 4px; accent-color: #4d7dde; }
 .recording-delete-toasts .guide-reservation { flex-wrap: wrap; }
 
-.recording-delete-progress { background: rgba(128, 128, 128, .3); overflow: hidden; }
-.recording-delete-fill { height: 100%; background: #4d7dde; transform-origin: left center; }
 
 #epg-guide .programme-recording-actions .go-to-recordings {
   margin-left: auto;
@@ -234,8 +231,6 @@
 
 #epg-guide .recording-delete-toasts .undo-toast { pointer-events: auto; margin: 8px 0; flex-wrap: wrap; background: #20563d; color: white; }
 #epg-guide .recording-delete-toasts .undo-toast > span { flex: 1; }
-#epg-guide .recording-delete-progress { position: absolute; bottom: 0; left: 0; height: 3px; }
-#epg-guide .recording-delete-fill { background: #75d6a0; }
 
 /* Guide-only controls occupy a separate row, never the recordings toolbar. */
 #epg-guide .guide-view-actions {
@@ -320,12 +315,39 @@
 #epg-guide .programme-recording-actions button:disabled { opacity: .38; cursor: not-allowed; box-shadow: none; }
 #epg-guide .programme-recording-actions button:disabled:hover { background: var(--em-303948, #303948); }
 #epg-guide .recording-group { margin: 14px 0; padding: 14px 16px; border-radius: 8px; background: color-mix(in srgb, var(--em-151922, #151922) 94%, var(--em-text, #fff)); }
-#epg-guide .recording-group:nth-of-type(even) { background: color-mix(in srgb, var(--em-151922, #151922) 97%, #000); }
-:root[data-theme="light"] #epg-guide .recording-group:nth-of-type(even) { background: color-mix(in srgb, var(--em-151922, #151922) 98%, #fff); }
-@media (prefers-color-scheme: light) {
-  :root[data-theme="system"] #epg-guide .recording-group:nth-of-type(even) { background: color-mix(in srgb, var(--em-151922, #151922) 98%, #fff); }
-}
 #epg-guide .recording-group .recording-section { margin: 0 0 10px; }
-#epg-guide .recording-group-header { display: flex; align-items: baseline; flex-wrap: wrap; gap: 12px; }
+#epg-guide .recording-group-header { display: flex; align-items: center; flex-wrap: wrap; gap: 24px; }
 #epg-guide .recording-group-header .recording-folder-inline { font-size: .75em; padding: 4px 8px; }
 #epg-guide .guide-header .view-close-button { font-size: 30px; color: var(--em-e68b8b, #e68b8b); }
+
+
+#epg-guide .recording-group + .recording-group { margin-top: 40px; }
+
+#epg-guide .recording-disk-usage { flex: 1 1 180px; min-width: 100px; max-width: 360px; margin-left: auto; font-size: .75em; align-self: center; }
+.recording-disk-bar { display: flex; height: 12px; border-radius: 6px; overflow: hidden; background: #d3d3d3; }
+.recording-disk-bar span { display: block; height: 100%; }
+.recording-disk-bar .disk-recordings { background: #c99a45; }
+.recording-disk-bar .disk-available { background: #d3d3d3; }
+.recording-disk-bar .disk-other { background: #c84949; }
+.recording-extra-dialog .recording-diagnostic { user-select: text; -webkit-user-select: text; cursor: text; overflow: auto; }
+
+/* H5f: readable disk legend and aligned progress/duration. */
+#epg-guide .recording-disk-usage { flex: 0 1 auto; width: max-content; min-width: min(280px, 100%); max-width: 100%; margin-left: 0; align-self: center; }
+.recording-disk-title { font-weight: 600; margin-bottom: 4px; }
+.recording-disk-bar { background: transparent; }
+.recording-disk-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 5px; font-size: .85em; line-height: 1.3; }
+.recording-disk-legend-item { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.recording-disk-legend-item i { width: 9px; height: 9px; flex: none; border-radius: 2px; }
+.recording-disk-legend .disk-recordings { background: #c99a45; }
+.recording-disk-bar .disk-available, .recording-disk-legend .disk-available { background: #429b65; }
+.recording-disk-legend .disk-other { background: #c84949; }
+#epg-guide .recording-progress-row { display: flex; align-items: center; justify-content: flex-end; gap: 8px; width: 100%; min-width: 0; }
+#epg-guide .recording-progress-row .recording-duration { flex: none; line-height: 1.3; }
+#epg-guide .recording-progress-row .capture-progress, #epg-guide .recording-progress-row .viewed-progress { flex: 1; min-width: 0; width: auto; }
+#epg-guide .recording-title { line-height: 1.3; padding-bottom: 2px; }
+.recording-diagnostic-accordion { margin-top: 12px; }
+.recording-diagnostic-accordion summary { cursor: pointer; }
+
+#epg-guide .guide-recording-error { color: #ff8585; font-size: 1.15em; font-weight: 600; margin: 8px 0; overflow-wrap: anywhere; }
+:root[data-theme="light"] #epg-guide .guide-recording-error { color: #a52222; }
+@media (prefers-color-scheme: light) { :root[data-theme="system"] #epg-guide .guide-recording-error { color: #a52222; } }

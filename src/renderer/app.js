@@ -15,10 +15,15 @@ function notify(text, type = 'success') {
   toast.hidden = !text;
   toastText.textContent = text;
   toast.dataset.type = type;
-  if (text)
+  toast.querySelector('.toast-countdown')?.remove();
+  if (text) {
+    const duration = { success: 2500, info: 3000, warning: 4000, error: 6000 }[type] || 3000;
+    toast.insertBefore(createToastCountdown(duration), document.getElementById('toast-close'));
     toastTimer = setTimeout(() => {
       toast.hidden = true;
-    }, { success: 2500, info: 3000, warning: 4000, error: 6000 }[type] || 3000);
+      toast.querySelector('.toast-countdown')?.remove();
+    }, duration);
+  }
 }
 
 function undoToast(text, action, undoLabel = t('Undo deletion')) {
@@ -39,7 +44,7 @@ function undoToast(text, action, undoLabel = t('Undo deletion')) {
   });
   const close = button('×', () => card.remove());
   tooltip(close, t('Close notification'));
-  card.append(label, undo, close, element('div', 'undo-progress'));
+  card.append(label, undo, createToastCountdown(7000), close);
   stack.append(card);
   setTimeout(() => card.remove(), 7000);
 }
@@ -180,6 +185,14 @@ function button(label, action, className = '') {
 
 function fitLayout() {
   shell.style.zoom = '1';
+  if (editing) {
+    shell.style.width = '100%';
+    const headerHeight = document.querySelector('body > .media-header').getBoundingClientRect().height;
+    page.style.maxHeight = `${Math.max(100, window.innerHeight - headerHeight - 24)}px`;
+    return;
+  }
+  shell.style.width = '';
+  page.style.maxHeight = '';
   const margin = 12;
   const headerHeight = document.querySelector("body > .media-header").getBoundingClientRect().height;
   const scale = Math.max(0.01, Math.min((window.innerWidth - margin * 2) / shell.scrollWidth, (window.innerHeight - headerHeight - margin * 2) / shell.scrollHeight));
@@ -667,6 +680,7 @@ function updateToolbar() {
     language: value.language || 'auto',
     theme: value.theme || 'system',
     startupView: value.startupView || 'home',
+    remote: normalizeRemoteConfig(value.remote),
     tvPlayback: Object.entries(value.tvPlayback || {}).sort(),
     favorites: Object.fromEntries(Object.entries(value.favorites).map(([k, v]) => [k, [...v]])),
     groups: value.groups.map(g => ({ ...g, stationIds: [...g.stationIds].sort() }))
@@ -963,6 +977,7 @@ function openSettings() {
 
 function closeSettings() {
   endRemoteTest();
+  closeRemoteWizard();
   if (saving)
     return;
   clearTimeout(radioTimer);
@@ -1018,18 +1033,29 @@ async function saveSettings() {
   }
 }
 
-const remoteBindings = [
-  ['↑ / ↓ / ← / →', 'Navigate or adjust volume'], ['Enter', 'Activate selection'],
-  ['Esc / F12', 'Close view or exit'], ['F1', 'Home'], ['F2 / G', 'TV Guide'],
-  ['F3', 'Recordings'], ['F4', 'Settings'], ['PageUp / PageDown', 'Channel up or down'],
-  ['0–9', 'Channel number'], ['L', 'Previous channel'], ['M', 'Mute'],
-  ['I', 'Programme information'], ['R', 'Record now'], ['P / Space', 'Play or pause'], ['S', 'Stop recording'], ['J / K', 'Seek backward or forward']
-];
 let remoteTesting = false;
 function renderRemoteReference() {
   const host = document.getElementById('remote-reference');
+  const select = document.getElementById('remote-profile');
+  const config = normalizeRemoteConfig((draft || saved)?.remote);
+  const profiles = [...remotePresets(), ...config.custom];
+  select.replaceChildren();
+  for (const profile of profiles) {
+    const option = element('option', '', profile.id === 'keyboard' ? t('Keyboard') : profile.name);
+    option.value = profile.id;
+    select.append(option);
+  }
+  const fresh = element('option', '', t('New…')); fresh.value = 'new'; select.append(fresh);
+  select.value = profiles.some(p => p.id === config.active) ? config.active : 'keyboard';
   host.replaceChildren();
-  for (const [key, label] of remoteBindings) host.append(element('kbd', '', key), element('span', '', t(label)));
+  for (const label of ['Remote button', 'Keyboard', 'Action']) host.append(element('strong', '', t(label)));
+  const profile = profiles.find(p => p.id === select.value);
+  for (const id of ['remote-rename','remote-delete']) document.getElementById(id).disabled = !profile.id.startsWith('custom-');
+  for (const binding of profile.bindings) {
+    const action = remoteActions.find(a => a[0] === binding.action);
+    const label = action[0].startsWith('digit-') ? `${t('Number')} ${action[0].slice(6)}` : t(action[3]);
+    host.append(element('span', '', binding.button), element('kbd', '', binding.key === ' ' ? 'Space' : binding.key), element('span', '', label));
+  }
 }
 function endRemoteTest() {
   if (!remoteTesting) return;
@@ -1076,6 +1102,56 @@ async function initialize() {
   saved = preferences;
   localeData = i18n;
   setupRemoteTest();
+  setupRemoteWizard();
+  const remoteFile = document.getElementById('remote-import-file');
+  document.getElementById('remote-import').onclick = () => remoteFile.click();
+  remoteFile.onchange = async () => {
+    const file = remoteFile.files[0];
+    remoteFile.value = '';
+    if (!file || !editing || saving) return;
+    try {
+      if (file.size > 65536) throw Error('Invalid remote profile');
+      const source = await file.text();
+      if (!editing || saving) return;
+      draft.remote = importRemoteProfile(draft.remote, source, `custom-${crypto.randomUUID()}`);
+      renderRemoteReference(); updateToolbar();
+    } catch { window.alert(t('Invalid remote profile')); }
+  };
+  document.getElementById('remote-export').onclick = () => {
+    const config = (draft || saved).remote;
+    const url = URL.createObjectURL(new Blob([exportRemoteProfile(config)], { type: 'application/json' }));
+    const link = document.createElement('a');
+    link.href = url; link.download = 'easymedia-remote.json';
+    link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+  document.getElementById('remote-delete').onclick = () => {
+    const config = normalizeRemoteConfig(draft.remote);
+    if (!config.active.startsWith('custom-') || !window.confirm(t('Delete remote profile?'))) return;
+    draft.remote = normalizeRemoteConfig({ active: 'keyboard', custom: config.custom.filter(p => p.id !== config.active) });
+    renderRemoteReference(); updateToolbar();
+  };
+  document.getElementById('remote-rename').onclick = () => {
+    const config = normalizeRemoteConfig(draft.remote);
+    const profile = config.custom.find(p => p.id === config.active);
+    if (!profile) return;
+    const dialog = element('dialog', 'remote-wizard');
+    const input = element('input'); input.value = profile.name; input.maxLength = 100;
+    const save = element('button', '', t('Save'));
+    const cancel = element('button', '', t('Cancel'));
+    const close = () => { dialog.close(); dialog.remove(); };
+    save.onclick = () => { if (!input.value.trim()) return; profile.name = input.value.trim(); draft.remote = normalizeRemoteConfig(config); close(); renderRemoteReference(); updateToolbar(); };
+    cancel.onclick = close; dialog.oncancel = e => { e.preventDefault(); close(); };
+    const controls = element('div', 'remote-wizard-controls');
+    controls.append(save, cancel);
+    dialog.append(input, controls); document.body.append(dialog); dialog.showModal(); input.focus();
+  };
+  document.getElementById('remote-profile').addEventListener('change', event => {
+    if (!editing || saving) return;
+    if (event.target.value === 'new') { document.getElementById('remote-setup').click(); return; }
+    draft.remote = normalizeRemoteConfig({ ...draft.remote, active: event.target.value });
+    renderRemoteReference();
+    updateToolbar();
+  });
   home.addEventListener('focusin', event => {
     if (event.target.dataset.homeStation) homeSelection = event.target.dataset.homeStation;
   });
@@ -1241,6 +1317,15 @@ async function initialize() {
     }
   });
   document.addEventListener('keydown', event => {
+    if (!event.isTrusted || remoteTesting || remoteWizard || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey || event.target.closest('input,textarea,select,[contenteditable=true]')) return;
+    const action = remoteAction(saved?.remote, event.key);
+    const key = ({ up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', ok: 'Enter' })[action];
+    if (!key || key === event.key) return;
+    event.preventDefault(); event.stopImmediatePropagation();
+    if (key === 'Enter') { if (!event.repeat) document.activeElement?.click(); return; }
+    event.target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, repeat: event.repeat }));
+  }, true);
+  document.addEventListener('keydown', event => {
     if (event.defaultPrevented || document.querySelector('dialog[open]')) return;
     if (editing && event.key === 'Escape') {
       event.preventDefault();
@@ -1248,7 +1333,7 @@ async function initialize() {
       return;
     }
     if (!editing && !event.repeat && !event.ctrlKey && !event.altKey && !event.metaKey) {
-      if (event.key.toLowerCase() === 'g') { window.navigateMediaView('guide'); event.preventDefault(); return; }
+      if (saved?.remote?.active !== 'strong' && event.key.toLowerCase() === 'g') { window.navigateMediaView('guide'); event.preventDefault(); return; }
       if (event.key.toLowerCase() === 'h') { home.querySelector('.channel')?.focus(); event.preventDefault(); return; }
     }
     if (!editing && event.key.startsWith('Arrow') && !remoteControls(document).includes(document.activeElement)) {
@@ -1824,3 +1909,142 @@ groupsPanel.addEventListener("toggle", () => {
   if (groupsPanel.open)
     closeOtherAccordions(groupsPanel);
 });
+
+let remoteWizard = null;
+function closeRemoteWizard() {
+  if (!remoteWizard) return;
+  clearTimeout(remoteWizard.timer);
+  const dialog = remoteWizard.dialog;
+  remoteWizard = null;
+  dialog.close();
+  dialog.remove();
+  renderRemoteReference();
+  window.easyTV.setRemoteTest(false);
+}
+
+function setupRemoteWizard() {
+  document.getElementById('remote-setup').onclick = async () => {
+    if (!editing || saving || remoteWizard) return;
+    endRemoteTest();
+    if (!await window.easyTV.setRemoteTest(true)) return;
+    if (!editing || saving || remoteWizard) { window.easyTV.setRemoteTest(false); return; }
+    const config = normalizeRemoteConfig(draft.remote);
+    const fresh = document.getElementById('remote-profile').value === 'new';
+    const preset = [...remotePresets(), ...config.custom].find(p => p.id === config.active);
+    const preserve = !fresh && !!preset?.id.startsWith('custom-');
+    if (config.custom.length >= 50 && !preserve) {
+      window.easyTV.setRemoteTest(false);
+      renderRemoteReference();
+      window.alert(t('Remote profile limit reached'));
+      return;
+    }
+    const dialog = element('dialog', 'remote-wizard remote-grid-wizard');
+    const steps = remoteSetupSteps(preset, !fresh);
+    const state = { dialog, steps, index: 0, name: preserve ? preset.name : '', review: false };
+    remoteWizard = state;
+    document.body.append(dialog);
+    dialog.addEventListener('cancel', event => { event.preventDefault(); closeRemoteWizard(); });
+    const actionLabel = step => `${t(step.label)}${step.digit ? ` ${step.digit}` : ''}`;
+    const select = index => { state.index = index; state.review = false; render(); };
+    const advance = () => {
+      if (state.index < steps.length - 1) state.index++;
+      else state.review = true;
+      render();
+    };
+    const render = () => {
+      clearTimeout(state.timer); state.timer = null;
+      const previousScroll = dialog.querySelector('.remote-action-grid')?.scrollTop || 0;
+      dialog.replaceChildren();
+      const heading = element('h3', '', t('IR Setup'));
+      const intro = element('p', 'remote-grid-intro', t('Select each action to assign a button on your remote. If the button name does not match your remote, you can change it. Some buttons can be assigned to different actions, such as left and volume down, or down and channel down. In menus they navigate; in the playback window they adjust volume or change channels.'));
+      const count = element('div', 'remote-grid-count', `${steps.filter(s => s.key).length} / ${steps.length}`);
+      const capture = element('div', 'remote-capture remote-grid-capture', state.review ? t('Review remote configuration') : t('Press a remote button'));
+      capture.tabIndex = 0;
+      const message = element('div', 'remote-grid-message');
+      message.setAttribute('role', 'status');
+      dialog.append(heading, intro, count, capture, message);
+      const grid = element('div', 'remote-action-grid');
+      let activeCard;
+      const inputs = [];
+      for (const [index, step] of steps.entries()) {
+        const card = element('div', 'remote-action-card');
+        const active = !state.review && index === state.index;
+        card.classList.toggle('current', active);
+        if (active) activeCard = card;
+        const choose = element('button', 'remote-action-label', actionLabel(step));
+        choose.type = 'button';
+        choose.setAttribute('aria-pressed', String(active));
+        choose.onclick = () => select(index);
+        const name = element('input', 'remote-keycap');
+        name.value = step.button; name.maxLength = 80;
+        name.setAttribute('aria-label', `${t('Remote button')}: ${actionLabel(step)}`);
+        name.classList.toggle('assigned', !!step.key);
+        name.oninput = () => { step.button = name.value; validate(); };
+        name.onkeydown = event => {
+          if (event.key === 'Enter') { event.preventDefault(); select(index); }
+        };
+        card.append(choose, name);
+        card.onclick = event => { if (event.target === card) select(index); };
+        inputs.push({ step, name });
+        grid.append(card);
+      }
+      dialog.append(grid);
+      const controls = element('div', 'remote-wizard-controls');
+      const button = (label, fn) => {
+        const b = element('button', '', t(label)); b.type = 'button'; b.onclick = fn; controls.append(b); return b;
+      };
+      let save, profileName;
+      function validate() {
+        const invalid = steps.some(s => s.key && !s.button.trim());
+        for (const { step, name } of inputs) name.setAttribute('aria-invalid', String(!!step.key && !step.button.trim()));
+        if (save) save.disabled = invalid || !state.name.trim() || !steps.some(s => s.key);
+        return !invalid;
+      }
+      if (state.review) {
+        profileName = element('input'); profileName.maxLength = 100; profileName.value = state.name;
+        const label = element('label', '', t('Remote name')); label.append(profileName); dialog.append(label);
+        profileName.oninput = () => { state.name = profileName.value; validate(); };
+        button('Back', () => select(state.index));
+        save = button('Save', () => {
+          if (!validate() || !state.name.trim()) return;
+          const profile = { id: preserve ? preset.id : `custom-${crypto.randomUUID()}`, name: state.name.trim(), bindings: steps.filter(s => s.key).map(({action,key,button}) => ({action,key,button})) };
+          const result = normalizeRemoteConfig({ active: profile.id, custom: [...config.custom.filter(p => p.id !== profile.id), profile] });
+          if (result.custom.find(p => p.id === profile.id)?.bindings.length !== profile.bindings.length) {
+            message.textContent = t('Invalid remote profile'); return;
+          }
+          draft.remote = result;
+          closeRemoteWizard(); renderRemoteReference(); updateToolbar();
+        });
+      } else {
+        const back = button('Back', () => select(state.index - 1)); back.disabled = state.index === 0;
+        button('Skip', () => { steps[state.index].key = ''; advance(); });
+        button('Finish', () => { state.review = true; render(); });
+      }
+      button('Cancel', closeRemoteWizard);
+      dialog.append(controls);
+      capture.onclick = () => capture.focus({ preventScroll: true });
+      capture.onkeydown = event => {
+        if (state.review || event.key === 'Tab') return;
+        event.preventDefault(); event.stopPropagation();
+        if (event.repeat || state.timer || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey || ['Control','Alt','Shift','Meta','Unidentified','Dead'].includes(event.key)) return;
+        const current = steps[state.index];
+        if (!current.button.trim()) { message.textContent = t('Remote button name required'); return; }
+        const result = assignRemoteSetupKey(steps, state.index, event.key);
+        if (result.conflict) { message.textContent = `${t('Key already assigned')}: ${actionLabel(result.conflict)}`; return; }
+        if (!result.assigned) return;
+        activeCard.querySelector('.remote-keycap').classList.add('assigned');
+        count.textContent = `${steps.filter(s => s.key).length} / ${steps.length}`;
+        message.classList.add('registered');
+        message.textContent = t('Key registered');
+        state.timer = setTimeout(advance, 1000);
+      };
+      validate();
+      grid.scrollTop = previousScroll;
+      if (activeCard) {
+        capture.focus({ preventScroll: true });
+        activeCard.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      } else profileName?.focus({ preventScroll: true });
+    };
+    dialog.showModal(); render();
+  };
+}

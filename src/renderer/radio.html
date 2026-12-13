@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <title>EasyTV Radio</title>
     <link rel="stylesheet" href="radio.css">
+    <link rel="stylesheet" href="playback-audio.css">
   </head>
   <body>
     <header>
@@ -22,6 +23,16 @@
     </main>
     <script src="../../node_modules/hls.js/dist/hls.min.js"></script>
     <script src="appearance.js"></script>
+    <script src="remote-profiles.js"></script>
+        <div id="volume-osd" hidden role="status">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M3 9h4l5-4v14l-5-4H3z"/>
+        <path class="volume-waves" d="M16 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/>
+        <path class="volume-muted" d="m16 9 6 6m0-6-6 6" hidden/>
+      </svg>
+      <span class="volume-meter" role="meter" aria-label="Volume" aria-valuemin="0" aria-valuemax="100"><span class="volume-fill"></span></span>
+    </div>
+<script src="playback-audio.js"></script>
     <script src="radio.js"></script>
   </body>
 </html>

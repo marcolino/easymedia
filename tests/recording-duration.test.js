@@ -14,3 +14,19 @@ test('RC10 duration formatting and actual capture progress', () => {
   assert.equal(recordingDurationModel({ ...entry, status: 'partial', mediaDuration: 2550 }).percent, 50);
   assert.equal(recordingDurationModel({ ...entry, manualStop: true }).percent, null);
 });
+
+test('guide recording marker follows outstanding requests and terminal failures', () => {
+  const { recordingProgrammeState } = require('../src/renderer/recording-duration');
+  const entry = { channelId: 'la7', start: 1000, id: 'a' };
+  for (const status of ['pending', 'recording']) {
+    const active = { ...entry, status };
+    assert.deepEqual(recordingProgrammeState([active], 'la7', 1000), { active, failure: null });
+  }
+  const failure = { ...entry, status: 'failed', error: 'Access denied' };
+  assert.deepEqual(recordingProgrammeState([failure], 'la7', 1000), { active: undefined, failure });
+  const retry = { ...entry, id: 'b', status: 'pending' };
+  assert.deepEqual(recordingProgrammeState([failure, retry], 'la7', 1000), { active: retry, failure: null });
+  for (const status of ['cancelled', 'completed', 'missed', 'partial', 'stopped']) {
+    assert.deepEqual(recordingProgrammeState([{ ...entry, status }], 'la7', 1000), { active: undefined, failure: null });
+  }
+});

@@ -1,4 +1,5 @@
 
+const { remoteAction, directAudioAction, playbackKeyAction } = require('./renderer/remote-profiles');
 const { mediaTool } = require('./media-tools');
 const { app, BrowserWindow, ipcMain, Tray, Menu, nativeImage, components, session, globalShortcut, dialog, powerSaveBlocker } = require('electron');
 const { net } = require('electron');
@@ -68,6 +69,8 @@ try {
   seenRecordings = new Set(JSON.parse(fs.readFileSync(seenFile, 'utf8')));
 } catch {}
 const preferences = createPreferences(app, channels, radios);
+const systemVolume = require('./system-volume').createSystemVolume();
+if (process.env.EASYMEDIA_DIAGNOSTICS === '1') console.log('[EasyMedia 1.3-RC1] Direct system volume; no startup or shutdown volume writes.');
 const epg = require('./epg-service').createEPGService(app.getPath('userData'), require('./config/epg.json'));
 const scheduler = require('./scheduled-viewing').createScheduler(app.getPath('userData'));
 const recorder = require('./recording').createRecorder(
@@ -214,7 +217,8 @@ function handleRemoteInput(event, input) {
   if (input.control || input.alt || input.meta || input.isAutoRepeat) {
     return false;
   }
-  const key = input.key;
+  const action = remoteAction(preferences.get().remote, input.key, !!streamWindow && BrowserWindow.getFocusedWindow() === streamWindow);
+  const key = action?.startsWith('digit-') ? action.slice(-1) : ({ next: 'PageUp', previous: 'PageDown', recall: 'l', ok: 'Enter', exit: 'Escape' }[action] || (preferences.get().remote?.active?.startsWith('custom-') ? '' : input.key));
   // Numeric channel selection.
   if (/^[0-9]$/.test(key)) {
     event.preventDefault();
@@ -306,13 +310,18 @@ function handleAppShortcut(event, input, streaming = false, interactiveWeb = fal
   if (input.control || input.alt || input.meta || input.shift) return false;
   if (interactiveWeb && input.key !== 'F12') return false;
   if (remoteTestActive && BrowserWindow.getFocusedWindow() === mainWindow) return false;
-  const views = { F1: 'home', F2: 'guide', F3: 'recordings', F4: 'settings' };
-  const key = streaming && !interactiveWeb ? ({ g: 'F2', h: 'F1' }[input.key.toLowerCase()] || input.key) : input.key;
-  if (!views[key] && key !== 'F12') return false;
+  const strong = preferences.get().remote?.active === 'strong';
+  const views = { F1: 'home', F2: strong ? 'settings' : 'guide', F3: 'recordings', F4: strong ? 'guide' : 'settings' };
+  const key = streaming && !interactiveWeb ? ({ g: strong ? undefined : 'F2', h: 'F1' }[input.key.toLowerCase()] || input.key) : input.key;
+  const action = remoteAction(preferences.get().remote, input.key, streaming);
+  const view = ['home', 'guide', 'recordings', 'settings'].includes(action) ? action : (!action && !preferences.get().remote?.active?.startsWith('custom-') ? views[key] : undefined);
+  const powerKey = action === 'power' || (input.key === 'F12' && !action);
+  const exitKey = action === 'exit' && (streaming || guideOpen || settingsScreenOpen);
+  if (!view && !powerKey && !exitKey) return false;
   event.preventDefault();
   if (input.type !== 'keyDown' || input.isAutoRepeat) return true;
   cancelChannelNumber();
-  if (key === 'F12' && !streaming && !guideOpen && !settingsScreenOpen) {
+  if (powerKey && !streaming && !guideOpen && !settingsScreenOpen) {
     requestPowerOff();
     return true;
   }
@@ -321,7 +330,7 @@ function handleAppShortcut(event, input, streaming = false, interactiveWeb = fal
   if (mainWindow && !mainWindow.isDestroyed()) {
     mainWindow.show();
     mainWindow.focus();
-    mainWindow.webContents.send('view-shortcut', views[key] || 'home');
+    mainWindow.webContents.send('view-shortcut', view || 'home');
   }
   return true;
 }
@@ -392,6 +401,9 @@ function createMainWindow(resume = true) {
     mainWindow = null;
     if (streamWindow && !streamWindow.isDestroyed()) {
       streamWindow.close();
+    }
+    for (const player of recordingWindows) {
+      if (!player.isDestroyed()) player.close();
     }
     guideOpen = false;
     guideReturnWindow = null;
@@ -604,6 +616,19 @@ function openRadio(id, preview = false) {
   if (previous && !previous.isDestroyed())
     previous.close();
   win.webContents.on('before-input-event', (event, input) => {
+    if (!input.control && !input.alt && !input.meta && !input.shift) {
+      const config = preferences.get().remote;
+      const audio = config.active === 'keyboard' && input.key === 'ArrowUp' ? 'volume-up'
+        : config.active === 'keyboard' && input.key === 'ArrowDown' ? 'volume-down'
+        : directAudioAction(config, input.key);
+      if (['volume-up', 'volume-down', 'mute'].includes(audio)) {
+        event.preventDefault();
+        if (input.type === 'keyDown' && (audio !== 'mute' || !input.isAutoRepeat)) {
+          win.webContents.send('direct-audio-action', audio);
+        }
+        return;
+      }
+    }
     if (handleAppShortcut(event, input, true))
       return;
     if (input.type !== 'keyDown')
@@ -933,7 +958,29 @@ function openChannel(channelId, forceWeb = false, preview = false) {
       console.error('EasyTV autoplay/fullscreen error:', error);
     }
   });
+  // Ordinary broadcaster pages have no EasyMedia toolbar. Show the recording
+  // indicator where the page's fullscreen container can accommodate an overlay.
+  let webRecordingVisible = false;
+  const webRecordingTimer = interactiveWeb ? null : setInterval(() => {
+    if (currentWindow.isDestroyed() || streamWindow !== currentWindow || currentWindow.webContents.getURL().startsWith('file:')) return;
+    const active = recorder.list().entries.some(entry => entry.channelId === channel.id && entry.status === 'recording' && playerRecordingStatus(entry).mediaStarted);
+    if (!active && !webRecordingVisible) return;
+    webRecordingVisible = active;
+    currentWindow.webContents.executeJavaScript(`(() => {
+      let dot = document.getElementById('easymedia-recording-indicator');
+      const host = document.fullscreenElement || document.body;
+      if (!${active} || !host || /^(VIDEO|IFRAME)$/.test(host.tagName)) { dot?.remove(); return; }
+      if (!dot) {
+        dot = document.createElement('span');
+        dot.id = 'easymedia-recording-indicator';
+        dot.setAttribute('aria-hidden', 'true');
+        Object.assign(dot.style, { position: 'fixed', top: '16px', right: '16px', width: '20px', height: '20px', borderRadius: '50%', background: '#ff2020', opacity: '.4', pointerEvents: 'none', zIndex: '2147483647' });
+      }
+      if (dot.parentElement !== host) host.appendChild(dot);
+    })()`).catch(() => {});
+  }, 1000);
   currentWindow.on('closed', () => {
+    clearInterval(webRecordingTimer);
     disableStreamEscapeShortcut(currentWindow);
     // Ignore closure of a stream replaced by another channel.
     if (streamWindow !== currentWindow)
@@ -964,12 +1011,12 @@ function openChannel(channelId, forceWeb = false, preview = false) {
         if (!host || /^(VIDEO|IFRAME)$/.test(host.tagName)) return;
         const banner = document.createElement('div');
         banner.textContent = name;
-        Object.assign(banner.style, {position:'fixed', inset:'0', display:'flex', alignItems:'center', justifyContent:'center', pointerEvents:'none', zIndex:'2147483647', color:'#f8ffba', fontFamily:'Arial Rounded MT Bold, Trebuchet MS, system-ui, sans-serif', fontWeight:'800', fontSize:'46vh', lineHeight:'1', whiteSpace:'nowrap', opacity:'0.7', textShadow:'0 2px 12px #0005', transition:'opacity .5s'});
+        Object.assign(banner.style, {position:'fixed', inset:'0', display:'flex', alignItems:'center', justifyContent:'center', pointerEvents:'none', zIndex:'2147483647', color:'#f8ffba', fontFamily:'Arial Rounded MT Bold, Trebuchet MS, system-ui, sans-serif', fontWeight:'800', fontSize:'46vh', lineHeight:'1', whiteSpace:'nowrap', opacity:'0.7', textShadow:'0 2px 12px #0005', transition:'opacity .7s'});
         host.appendChild(banner);
         const range = document.createRange(); range.selectNodeContents(banner);
         const width = range.getBoundingClientRect().width;
         if (width > innerWidth * .92) banner.style.fontSize = (innerHeight * .46 * innerWidth * .92 / width) + 'px';
-        setTimeout(() => { banner.style.opacity = '0'; setTimeout(() => banner.remove(), 500); }, 1500);
+        setTimeout(() => { banner.style.opacity = '0'; setTimeout(() => banner.remove(), 700); }, 1100);
       }, 250);
     })()`).catch(() => {
       });
@@ -1026,6 +1073,7 @@ const viewingFile = path.join(app.getPath('userData'), 'recording-viewing.json')
 let viewing = {};
 try { viewing = JSON.parse(fs.readFileSync(viewingFile, 'utf8')); } catch {}
 const playbackOwners = new Map();
+const recordingWindows = new Set();
 ipcMain.on('recording-progress', (event, ranges, duration) => {
   const id = playbackOwners.get(event.sender.id);
   if (!id || !Number.isFinite(duration) || duration <= 0 || !Array.isArray(ranges)) return;
@@ -1293,8 +1341,24 @@ function openDirectTV(channel, mode) {
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.webContents.on('will-navigate', e => e.preventDefault());
   win.webContents.on('before-input-event', (event, input) => {
+    if (!input.control && !input.alt && !input.meta && !input.shift) {
+      const audio = playbackKeyAction(preferences.get().remote, input.key);
+      if (['volume-up', 'volume-down', 'mute'].includes(audio)) {
+        event.preventDefault();
+        if (input.type === 'keyDown' && (audio !== 'mute' || !input.isAutoRepeat)) {
+          if (process.env.EASYMEDIA_DIAGNOSTICS === '1') console.log('[Direct TV audio]', input.key, audio);
+          win.webContents.send('direct-audio-action', audio);
+        }
+        return;
+      }
+    }
     if (handleAppShortcut(event, input, true))
       return;
+    if (input.type === 'keyDown' && !input.control && !input.alt && !input.meta && !input.shift && ['next', 'previous'].includes(playbackKeyAction(preferences.get().remote, input.key))) {
+      event.preventDefault();
+      if (!input.isAutoRepeat) changeChannel(playbackKeyAction(preferences.get().remote, input.key) === 'next' ? 1 : -1);
+      return;
+    }
     if (input.type !== 'keyDown' || handleRemoteInput(event, input))
       return;
     if (input.key === 'Escape') {
@@ -1395,10 +1459,32 @@ function scheduleAuthorized(event) {
   epgAuthorized(event);
 }
 
+function playerRecordingStatus(entry) {
+  return {
+    id: entry.id, status: entry.status, channelId: entry.channelId,
+    stopRequested: !!entry.stopRequested, startedAt: entry.startedAt,
+    mediaStarted: (entry.attempts || []).some(a => a.firstMediaAt || a.mediaSeconds > 0) || (entry.segments || []).some(s => s.duration > 0),
+    error: entry.error || null
+  };
+}
+
 ipcMain.handle('recording-list', event => {
   epgAuthorized(event);
-  if (event.sender !== mainWindow?.webContents) return { entries: recorder.list().entries.filter(e => e.channelId === currentChannelId && ['pending', 'recording'].includes(e.status)).map(({ id, status, channelId, stopRequested }) => ({ id, status, channelId, stopRequested })) };
+  if (event.sender !== mainWindow?.webContents) {
+    return { entries: recorder.list().entries.filter(e => e.channelId === currentChannelId)
+      .map(playerRecordingStatus) };
+  }
   return recordingView();
+});
+
+const { recordingDiskUsage } = require('./recording-disk-usage');
+ipcMain.handle('recording-disk-usage', async event => {
+  scheduleAuthorized(event);
+  try { return await recordingDiskUsage(recorder.list()); }
+  catch (error) {
+    if (process.env.EASYMEDIA_DIAGNOSTICS === '1') console.warn('Recording disk usage:', error.message);
+    return null;
+  }
 });
 
 ipcMain.handle('recording-folder', async event => {
@@ -1417,7 +1503,8 @@ ipcMain.handle('recording-open-folder', async event => {
   return require('electron').shell.openPath(folder);
 });
 
-const checkRecordingStream = require('./stream-diagnostics').createProbeCache();
+const { createProbeCache, recordingScheduleFeedback } = require('./stream-diagnostics');
+const checkRecordingStream = createProbeCache();
 
 ipcMain.handle('recording-auto-stop', (event, value) => {
   scheduleAuthorized(event);
@@ -1429,20 +1516,21 @@ ipcMain.handle('recording-now', (event, channelId, selectedStart) => {
   const fromPlayer = event.sender !== mainWindow?.webContents;
   if (fromPlayer && channelId !== currentChannelId) throw Error('Unauthorized');
   const channel = channels.find(c => c.id === channelId);
-  if (!channel?.directUrl || channel.service) throw Error('Invalid channel');
+  if (!channel?.directUrl || channel.service) throw Error('Recording unavailable');
   const now = Date.now();
   const row = epg.schedule(channels).rows.find(r => r.id === channelId);
   const programme = row?.programmes.find(p => p.start <= now && p.stop > now);
   if (!fromPlayer && (!programme || programme.start !== selectedStart)) throw Error('Programme is not live');
-  if (recorder.list().entries.some(e => e.channelId === channelId && e.status === 'recording')) return fromPlayer ? null : recordingView();
+  const activeEntry = recorder.list().entries.find(e => e.channelId === channelId && e.status === 'recording');
+  if (activeEntry) return fromPlayer ? playerRecordingStatus(activeEntry) : recordingView();
   const pending = recorder.list().entries.find(e => e.channelId === channelId && e.start === programme?.start && e.status === 'pending');
   if (pending) recorder.cancel(pending.id);
-  recorder.add({ channelId, name: channel.name, title: programme?.title?.[0]?.text || channel.name,
+  const added = recorder.add({ channelId, name: channel.name, title: programme?.title?.[0]?.text || channel.name,
     start: programme?.start ?? now, stop: programme?.stop ?? now + 60000,
     epgProvider: programme?.epgProvider, immediate: true,
     manualStop: !programme || !recorder.list().autoStopImmediate });
   updateSleepProtection();
-  return fromPlayer ? null : recordingView();
+  return fromPlayer ? playerRecordingStatus(added.entries.at(-1)) : recordingView();
 });
 
 ipcMain.handle('recording-add', async (event, channelId, start, recurrence) => {
@@ -1466,8 +1554,7 @@ ipcMain.handle('recording-add', async (event, channelId, start, recurrence) => {
   } else {
     recorder.add(entry);
   }
-  const check = await checkRecordingStream(channel);
-  return { ...recorder.list(), streamWarning: check.status === 'available' ? null : check.status };
+  return recordingScheduleFeedback(recordingView, entry, () => checkRecordingStream(channel));
 });
 
 ipcMain.handle('recording-rule-remove', (event, id) => {
@@ -1536,14 +1623,22 @@ async function playRecording(id) {
   });
   const owner = player.webContents.id;
   playbackOwners.set(owner, id);
-  player.on('closed', () => playbackOwners.delete(owner));
+  recordingWindows.add(player);
+  player.on('closed', () => {
+    playbackOwners.delete(owner);
+    recordingWindows.delete(player);
+  });
   player.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   player.webContents.on('will-navigate', event => event.preventDefault());
   player.webContents.on('before-input-event', (event, input) => {
-    if (input.type === 'keyDown' && ['Escape', 'F12'].includes(input.key)) {
-      event.preventDefault();
-      player.close();
-    }
+    if (input.control || input.alt || input.meta || input.shift) return;
+    const action = playbackKeyAction(preferences.get().remote, input.key, true);
+    if (!['exit', 'power', 'volume-up', 'volume-down', 'mute', 'play', 'pause', 'rewind', 'forward'].includes(action) && input.key !== 'Escape') return;
+    event.preventDefault();
+    if (input.type !== 'keyDown') return;
+    if (input.isAutoRepeat && !['volume-up', 'volume-down', 'rewind', 'forward'].includes(action)) return;
+    if (['exit', 'power'].includes(action) || input.key === 'Escape') player.close();
+    else player.webContents.send('recording-remote-action', action);
   });
   await player.loadFile(path.join(__dirname, 'renderer', 'recording-player.html'), {
     query: { file: require('node:url').pathToFileURL(filename).href }
@@ -1552,6 +1647,40 @@ async function playRecording(id) {
   updateTrayMenu();
   return '';
 }
+
+// Only our own top-level native player pages can change system audio.
+function audioPlayerAuthorized(event) {
+  const sender = event.sender;
+  if (!event.senderFrame || event.senderFrame !== sender.mainFrame) throw Error('Unauthorized');
+  const localURL = file => require('node:url').pathToFileURL(path.join(__dirname, 'renderer', file)).href;
+  const url = event.senderFrame.url.split(/[?#]/)[0];
+  if (sender === directTV?.win?.webContents && url === localURL('tv.html')) return;
+  if (currentRadioId && sender === streamWindow?.webContents && url === localURL('radio.html')) return;
+  if (playbackOwners.has(sender.id) && url === localURL('recording-player.html')) return;
+  throw Error('Unauthorized');
+}
+
+ipcMain.handle('playback-audio-state', event => {
+  audioPlayerAuthorized(event);
+  return systemVolume.state();
+});
+ipcMain.handle('playback-audio-change', async (event, action) => {
+  audioPlayerAuthorized(event);
+  const result = await systemVolume.change(action);
+  // Keep other native players synchronized if we have switched to internal audio.
+  const windows = new Set([directTV?.win, currentRadioId ? streamWindow : null, ...recordingWindows]);
+  for (const win of windows) {
+    if (win && !win.isDestroyed() && win.webContents !== event.sender) {
+      win.webContents.send('playback-audio-sync', { ...result, warning: false });
+    }
+  }
+  return { ...result, message: result.warning ? t('System volume control unavailable. Using EasyMedia volume.') : '' };
+});
+
+ipcMain.handle('recording-remote-profile', event => {
+  if (!playbackOwners.has(event.sender.id) || event.senderFrame !== event.sender.mainFrame) throw Error('Unauthorized');
+  return preferences.get().remote;
+});
 
 ipcMain.handle('recording-play', async (event, id) => {
   scheduleAuthorized(event);
@@ -1860,7 +1989,7 @@ ipcMain.handle('diagnose-stream', async (e, id, input) => {
   diagnosticBusy = true;
   try {
     const results = [];
-    for (const url of streamURLs(channel)) results.push(await probeStream(url));
+    for (const url of streamURLs(channel)) results.push(await probeStream(url, undefined, channel));
     return results;
   } finally {
     diagnosticBusy = false;

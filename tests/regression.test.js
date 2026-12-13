@@ -84,3 +84,11 @@ test('appearance defaults to system and persists across restart and export', () 
   }
   assert.equal(prefs.update({ ...prefs.get(), theme: 'invalid' }).theme, 'system');
 }));
+
+test('master volume defaults on but respects explicit opt-out', () => profile((dir, app) => {
+  assert.equal(createPreferences(app, tv, radio).get().maximizeSystemVolume, true);
+  fs.writeFileSync(path.join(dir, 'settings.json'), JSON.stringify({ maximizeSystemVolume: false }));
+  assert.equal(createPreferences(app, tv, radio).get().maximizeSystemVolume, false);
+  fs.writeFileSync(path.join(dir, 'settings.json'), '{}');
+  assert.equal(createPreferences(app, tv, radio).get().maximizeSystemVolume, true);
+}));

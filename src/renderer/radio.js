@@ -34,7 +34,7 @@
   else
     recoverLogo();
   let audio, hls, context, analyser, retry, generation = 0, wanted = true, cors = true;
-  let volume = 1, muted = false;
+  let volume = prefs.initialPlayerVolume ?? 1, muted = false;
   const canvas = $('wave'), ctx = canvas.getContext('2d');
 
   function draw() {
@@ -167,10 +167,11 @@
   }
   document.addEventListener('keydown', e => {
     if (e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return;
-    const key = e.key.toLowerCase();
-    if (['arrowup','arrowright','arrowdown','arrowleft'].includes(key)) {
+    const action = remoteAction(prefs.remote, e.key, true);
+    const audioAction = normalizeRemoteConfig(prefs.remote).active === 'keyboard' && e.key === 'ArrowUp' ? 'volume-up' : normalizeRemoteConfig(prefs.remote).active === 'keyboard' && e.key === 'ArrowDown' ? 'volume-down' : directAudioAction(prefs.remote, e.key);
+    if (['volume-up', 'volume-down'].includes(audioAction)) {
       e.preventDefault();
-      const increase = key === 'arrowup' || key === 'arrowright';
+      const increase = audioAction === 'volume-up';
       volume = Math.max(0, Math.min(1, volume + (increase ? .05 : -.05)));
       if (increase) muted = false;
       if (audio) { audio.volume = volume; audio.muted = muted; }
@@ -178,10 +179,10 @@
       return;
     }
     if (e.repeat) return;
-    if (key === 'm') {
+    if (audioAction === 'mute') {
       e.preventDefault(); muted = !muted; if (audio) audio.muted = muted;
       status(muted ? t('Mute') : `${Math.round(volume * 100)}%`);
-    } else if (key === ' ' && e.target.tagName !== 'BUTTON' || key === 'p' && !wanted) {
+    } else if (action === 'pause' && e.target.tagName !== 'BUTTON' || action === 'play' && !wanted) {
       e.preventDefault(); toggle();
     }
   });

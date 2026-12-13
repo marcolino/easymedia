@@ -31,6 +31,10 @@ function navigateRemoteFocus(event, root = document) {
     const candidates = controls.filter(node => node !== current);
     next = candidates[remoteDirectionTarget(rect(current), candidates.map(rect), event.key)];
   }
+  if (next && ['ArrowUp', 'ArrowDown'].includes(event.key)) {
+    const row = next.closest('[data-recording-id]');
+    if (row && row !== current?.closest('[data-recording-id]')) next = row.querySelector('[data-recording-play]') || next;
+  }
   if (next) { event.preventDefault(); next.focus(); next.scrollIntoView({ block: 'nearest', inline: 'nearest' }); return true; }
   return false;
 }

@@ -6,6 +6,7 @@
     <title>EasyMedia</title>
     <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="guide.css">
+    <link rel="stylesheet" href="toast-countdown.css">
     <link rel="stylesheet" href="stream-diagnostics.css">
   </head>
   <body>
@@ -58,6 +59,16 @@
         <hr class="section-separator">
         <h3 data-i18n="Remote control">Remote control</h3>
         <p class="settings-description" data-i18n="Remote setup help">Remote setup help</p>
+        <div class="remote-settings">
+          <label for="remote-profile" data-i18n="Profile:">Profile:</label>
+          <select id="remote-profile"></select>
+          <button type="button" id="remote-setup" data-i18n="Configure">Configure</button>
+          <button type="button" id="remote-rename" data-i18n="Rename">Rename</button>
+          <button type="button" id="remote-delete" data-i18n="Delete">Delete</button>
+          <button type="button" id="remote-import" data-i18n="Import remote profile">Import remote profile</button>
+          <button type="button" id="remote-export" data-i18n="Export remote profile">Export remote profile</button>
+          <input type="file" id="remote-import-file" accept=".json,application/json" hidden>
+        </div>
         <div class="remote-settings">
           <button type="button" id="remote-test" data-i18n="Test remote">Test remote</button>
           <output id="remote-key" aria-live="polite">—</output>
@@ -150,7 +161,9 @@
     </div>
     <script src="epg-ui.js"></script>
     <script src="ui-extras.js"></script>
+    <script src="remote-profiles.js"></script>
     <script src="remote-navigation.js"></script>
+    <script src="toast-countdown.js"></script>
     <script src="app.js"></script>
     <script src="recording-duration.js"></script>
     <script src="guide.js"></script>

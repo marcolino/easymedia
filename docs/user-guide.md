@@ -1,21 +1,21 @@
-# EasyMedia 1.2.0
+# EasyMedia 1.3.0
 
 EasyMedia is a desktop launcher for live television, internet radio and subscription streaming services. Its fullscreen Home is designed for use on a television with a mouse, keyboard or keyboard-emulating remote control.
 
-![EasyMedia screenshot](../screenshots/easytv-v2.png)
+![EasyMedia screenshot](assets/screenshots/home.png)
 
 ## Installation
 
 | Platform | Package | Status |
 |---|---|---|
-| Linux x64 | Debian `.deb` / AppImage | Ubuntu development tested; 1.2.0 installers pending verification |
-| Windows x64 | NSIS `.exe` | Earlier builds tested; 1.2.0 unverified |
+| Linux x64 | Debian `.deb` / AppImage | Ubuntu development tested; 1.3 installers pending verification |
+| Windows x64 | NSIS `.exe` | 1.3 runtime verification pending |
 | macOS ARM64 and Intel x64 | `.dmg` / `.zip` | Experimental; packaging verified, runtime and DRM unverified |
 
 On Linux, install the downloaded package (adjust the filename as needed):
 
 ```bash
-sudo apt install ./EasyMedia-1.2.0-linux-x64.deb
+sudo apt install ./EasyMedia-1.3.0-linux-x64.deb
 ```
 
 Download packages from [GitHub Releases](https://github.com/marcolino/easymedia/releases). On Windows, run the installer. On macOS, experimental builds are unsigned and not notarized. See [BUILD.md](../BUILD.md) for development and packaging instructions.
@@ -26,7 +26,9 @@ Home displays favorites in configurable groups, with logos and optional numeric 
 
 ### Keyboard and remote controls
 
-See the [remote control setup guide](remotes/README.md) for the RC11 preview shortcuts and a complete FLIRC mapping reference. Use F1–F4 for Home, TV Guide, Recordings and Settings; F12 closes secondary views or safely exits from Home. Press Escape to return from ordinary streaming or secondary views. F11 toggles Home fullscreen.
+See the [remote control setup guide](remotes/README.md) for the STRONG preset and FLIRC mapping reference. In STRONG, F1–F4 open Home, Settings, Recordings and TV Guide respectively; F12 closes secondary views or safely exits from Home. Press Escape to return from ordinary streaming or secondary views. F11 toggles Home fullscreen.
+
+In Settings → Remote control, choose Keyboard, STRONG or a custom profile. Configure shows the full action grid, with green assigned keycaps and a gold current action. Custom profiles can be renamed, deleted, imported and exported. During native playback, volume and mute control the system audio output when supported, otherwise internal player gain is used with a one-time warning. Opening or closing EasyMedia does not change system volume.
 
 Numeric entry is confirmed after 1.5 seconds of inactivity, on Enter, or after four digits. TV, radio and services share optional unique numbers from 0 to 9999. Interactive web services retain normal typing; press F12 to return to Home. Settings text fields are not channel-selection inputs.
 
@@ -99,7 +101,7 @@ Netflix login and playback have been confirmed in the Linux development environm
 
 The XMLTV guide supports a primary provider and additional feeds configured in `src/config/epg.json`, with independent caches and channel-level fallback. No additional online provider is enabled by default. Italiana currently lacks guide coverage in the tested configuration.
 
-Immediate, scheduled and recurring recordings use FFmpeg for eligible accessible streams. Playback availability alone does not imply recording availability. Native RaiPlay recording is experimental and not enabled in the stable release; local HLS recording tests do not establish live RAI recording compatibility. RAI has been contacted for clarification about personal recording authorization. EasyMedia does not circumvent DRM, authentication, geographic restrictions or other access controls. Rai Radio 2 video was missing from the tested H7 interface; Rai Storia, Rai Yoyo and Rai Gulp returned playback errors. These issues are deferred. Physical FLIRC testing and manual recording enhancements are planned, not release features.
+Immediate, scheduled and recurring recordings use FFmpeg for eligible accessible streams. Playback availability alone does not imply recording availability. Native RaiPlay recording is experimental and not enabled in the stable release; local HLS recording tests do not establish live RAI recording compatibility. RAI has been contacted for clarification about personal recording authorization. EasyMedia does not circumvent DRM, authentication, geographic restrictions or other access controls. Rai Radio 2 video was missing from the tested H7 interface; Rai Storia, Rai Yoyo and Rai Gulp returned playback errors. These issues are deferred. Recording preserves the original audio independently of listening volume. The recording view includes disk usage, playback progress and diagnostics. A failed preliminary stream check is an advisory warning: the recording remains scheduled.
 
 ## Profiles, backup and reset
 

@@ -133,6 +133,19 @@ function renderViewNavigation(nav, current) {
     short.textContent = (abbreviations[document.documentElement.lang.split('-')[0]] || abbreviations.en)[['home', 'guide', 'recordings', 'settings'].indexOf(view)];
     short.setAttribute('aria-hidden', 'true');
     button.append(icon, label, short);
+    const binding = activeRemoteProfile(saved?.remote).bindings.find(b => b.action === view);
+    if (binding) {
+      const hint = document.createElement('span');
+      hint.className = 'remote-nav-hint';
+      const colors = { RED: '#d74646', GREEN: '#42a65e', YELLOW: '#e0b82c', BLUE: '#4389e7' };
+      const buttonName = binding.button.trim().toUpperCase();
+      const keyColors = { F1: colors.RED, F2: colors.GREEN, F3: colors.YELLOW, F4: colors.BLUE };
+      const color = colors[buttonName] || (buttonName === binding.key.toUpperCase() ? keyColors[buttonName] : undefined);
+      if (color) { hint.style.backgroundColor = color; hint.classList.add('remote-nav-dot'); }
+      else hint.textContent = binding.button;
+      button.title += ` (${binding.button})`;
+      button.append(hint);
+    }
     button.onclick = () => window.navigateMediaView(view);
     nav.append(button);
   }

@@ -6,6 +6,7 @@
   const lang = prefs.language === 'auto' ? locale.systemLanguage : prefs.language;
   const t = key => locale.dictionaries[lang]?.[key] || key;
   const video = $('video');
+  video.volume = 1;
   const frame = $('last-frame'), spinner = $('loading-spinner');
   const frameContext = frame.getContext('2d');
   let hasFrame = false;
@@ -69,33 +70,101 @@
   const recordButton = $('record-now');
   let recordingEntry = null;
   let recordingBusy = false;
+  let refreshingRecording = false;
+  let requestedId = null;
+  let requestTime = 0;
+  let lastActiveId = null;
+  let recordingError = '';
+  let recordingErrorTimer;
+  const recordingStatus = $('recording-status');
+  const recordIndicator = $('record-indicator');
+  recordButton.hidden = false;
+  recordButton.textContent = `● ${t('Record')}`;
+  recordIndicator.title = t('Recording in progress');
+  function clearRecordingError() {
+    clearTimeout(recordingErrorTimer);
+    recordingError = '';
+    recordingStatus.textContent = '';
+  }
+  function showRecordingError(key, pending = false) {
+    clearRecordingError();
+    const detail = t(key || 'Recording failed');
+    recordingError = pending ? detail : `${t('Recording impossible')}: ${detail}`;
+    recordingStatus.textContent = recordingError;
+    reveal();
+    recordingErrorTimer = setTimeout(() => {
+      clearRecordingError();
+      reveal();
+    }, 5000);
+  }
+  function updateRecordButton() {
+    const starting = !!requestedId && !recordingEntry?.mediaStarted && !recordingError;
+    recordButton.classList.toggle('record-busy', recordingBusy || starting);
+    recordButton.setAttribute('aria-busy', String(recordingBusy || starting));
+    recordButton.textContent = recordingEntry && !starting ? `■ ${t('Stop')}` : `● ${t('Record')}`;
+    recordButton.disabled = recordingBusy || starting || !!recordingEntry?.stopRequested;
+    recordIndicator.hidden = !(recordingEntry?.status === 'recording' && recordingEntry.mediaStarted);
+  }
   async function refreshRecording() {
-    if (recordingBusy) return;
+    if (refreshingRecording || recordingBusy) return;
+    refreshingRecording = true;
     try {
       const state = await api.listRecordings();
+      if (recordingBusy) return;
+      const wasStarting = !!requestedId;
+      const watchedId = requestedId || lastActiveId;
+      const watched = state.entries.find(e => e.id === watchedId);
       recordingEntry = state.entries.find(e => e.channelId === info.channel.id && e.status === 'recording');
-      recordButton.textContent = recordingEntry ? `■ ${t('Stop recording')}` : `● ${t('Record now')}`;
-      recordButton.disabled = !!recordingEntry?.stopRequested;
-      recordButton.hidden = !info.channel.directUrl || !!info.channel.service;
+      if (recordingEntry) lastActiveId = recordingEntry.id;
+      if (watched && ['failed', 'missed', 'partial', 'interrupted'].includes(watched.status)) {
+        requestedId = lastActiveId = null;
+        showRecordingError(watched.error || 'Recording failed');
+      } else if (requestedId && (watched?.mediaStarted || !watched || !['pending', 'recording'].includes(watched.status))) {
+        requestedId = null;
+      } else if (requestedId && Date.now() - requestTime > 30000) {
+        // Do not invite duplicate recordings while the recorder is still retrying.
+        requestedId = null;
+        showRecordingError('Recording has not received media yet', true);
+      }
+      if (!recordingEntry && !requestedId) lastActiveId = null;
+      updateRecordButton();
+      if (wasStarting && !requestedId) reveal();
     } catch (error) { console.error('Recording status:', error); }
+    finally { refreshingRecording = false; }
   }
   recordButton.addEventListener('click', async () => {
-    if (recordingBusy) return;
+    if (recordingBusy || requestedId) return;
     recordingBusy = true;
-    recordButton.disabled = true;
+    clearRecordingError();
+    updateRecordButton();
+    reveal();
     try {
-      if (recordingEntry) await api.stopRecording(recordingEntry.id);
-      else await api.recordNow(info.channel.id);
+      if (recordingEntry) {
+        await api.stopRecording(recordingEntry.id);
+        lastActiveId = null;
+      } else {
+        const result = await api.recordNow(info.channel.id);
+        if (!result || !['recording', 'pending'].includes(result.status)) {
+          showRecordingError(result?.error || 'Recording failed');
+        } else {
+          requestedId = result.id;
+          requestTime = Date.now();
+          recordingEntry = result;
+        }
+      }
     } catch (error) {
       console.error('Recording action:', error);
-      window.alert(`${t('Recording failed: check FFmpeg and destination folder')}\n${error.message}`);
+      // IPC errors contain framework details; present a translated, actionable message.
+      const key = ['Recording unavailable', 'FFmpeg unavailable', 'Invalid programme'].find(k => error.message.includes(k));
+      showRecordingError(key || 'Recording failed: check FFmpeg and destination folder');
     } finally {
       recordingBusy = false;
+      updateRecordButton();
       await refreshRecording();
+      reveal();
     }
   });
-  void refreshRecording();
-  setInterval(refreshRecording, 1000);
+  const recordingTimer = setInterval(refreshRecording, 1000);
   $('name').textContent = info.channel.name;
   $('web').textContent = t('Official player');
   $('retry').textContent = t('Retry');
@@ -115,9 +184,9 @@
     document.body.classList.remove('idle');
     $('overlay').classList.remove('hidden');
     clearTimeout(timer);
-    if (!failed && !connecting)
+    if (!failed && !connecting && !recordingBusy && !requestedId && !recordingError)
       timer = setTimeout(() => {
-        if (!failed) {
+        if (!failed && !connecting && !recordingBusy && !requestedId && !recordingError) {
           document.body.classList.add('idle');
           $('overlay').classList.add('hidden');
         }
@@ -148,6 +217,8 @@
       return;
     rememberFrame();
     failed = true;
+    $('web').hidden = !info.channel.url;
+    $('retry').hidden = false;
     showLoading();
     console.warn('Direct TV:', reason);
     stop();
@@ -187,6 +258,8 @@
     stop();
     failed = false;
     connecting = true;
+    $('web').hidden = !info.channel.url;
+    $('retry').hidden = false;
     showLoading();
     $('web').disabled = $('retry').disabled = true;
     lastProgress = Date.now();
@@ -230,10 +303,9 @@
     spinner.hidden = true;
     rememberFrame();
     $('status').textContent = t('Live TV');
-    clearTimeout(timer);
-    $('overlay').classList.add('hidden');
+    $('web').hidden = $('retry').hidden = true;
     $('web').disabled = $('retry').disabled = false;
-    timer = setTimeout(() => document.body.classList.add('idle'), 2500);
+    reveal();
   });
   video.addEventListener('resize', () => {
     $('quality').textContent = video.videoHeight ? `${video.videoWidth} × ${video.videoHeight}` : '';
@@ -271,24 +343,24 @@
   void refreshProgramme();
   const epgTimer = setInterval(refreshProgramme, 15000);
   const progressTimer = setInterval(renderProgramme, 1000);
+  const playbackAudio = createPlaybackAudio(api, (volume, muted) => {
+    video.volume = volume;
+    video.muted = muted;
+  }, state => renderPlaybackVolume($('volume-osd'), state));
+  await playbackAudio.ready;
+  const applyAudioAction = action => void playbackAudio.change(action);
+  api.onDirectAudioAction(applyAudioAction);
   document.addEventListener('keydown', event => {
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-    const key = event.key.toLowerCase();
-    if (['arrowup', 'arrowright', 'arrowdown', 'arrowleft'].includes(key)) {
+    const audio = directAudioAction(prefs.remote, event.key);
+    if (audio) {
       event.preventDefault();
-      const increase = key === 'arrowup' || key === 'arrowright';
-      video.volume = Math.min(1, Math.max(0, video.volume + (increase ? .05 : -.05)));
-      if (increase) video.muted = false;
-      $('status').textContent = `${Math.round(video.volume * 100)}%`;
-      reveal();
+      if (audio !== 'mute' || !event.repeat) applyAudioAction(audio);
       return;
     }
+    const action = remoteAction(prefs.remote, event.key, true);
+    const key = ({ record: 'r', stop: 's', play: 'p', pause: ' ', info: 'i' }[action] || '');
     if (event.repeat) return;
-    if (key === 'm') {
-      event.preventDefault(); video.muted = !video.muted;
-      $('status').textContent = video.muted ? t('Mute') : `${Math.round(video.volume * 100)}%`;
-      reveal(); return;
-    }
     if (key === 'r' || key === 's') {
       event.preventDefault();
       if (!recordButton.hidden && !recordButton.disabled && (key === 'r' ? !recordingEntry : !!recordingEntry)) recordButton.click();
@@ -324,7 +396,7 @@
     programmeBanner.classList.add('visible');
     bannerTimer = setTimeout(() => {
       banner.classList.remove('visible');
-    }, 1500);
+    }, 1100);
     programmeBannerTimer = setTimeout(() => {
       programmeBanner.classList.remove('visible');
     }, 1500);
@@ -352,8 +424,11 @@
     clearTimeout(programmeBannerTimer);
     clearInterval(watchdog);
     clearInterval(frameTimer);
+    clearInterval(recordingTimer);
+    clearTimeout(recordingErrorTimer);
     clearTimeout(timer);
     stop();
   });
+  void refreshRecording();
   start();
 })().catch(console.error);

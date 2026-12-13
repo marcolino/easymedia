@@ -1,8 +1,21 @@
-# Development roadmap — after RC10
+# EasyMedia development roadmap
 
-- RC11: cosmetic changes, remote navigation and native-player shortcuts, key tester, bilingual remote documentation; interactive validation pending.
-- 1.2.2 stable: publish after recording and UI validation. LA7 one complete 75-minute recording verified by the user in RC10; retain the channel-specific HLS correction.
-- Further remote polish: complete context-sensitive commands, test hardware and all supported operating systems.
-- RAI recording: evaluate a permitted source separately. Existing diagnostics observed AES-128 and license metadata; do not treat successful viewing as recording authorization. Keep the published recording engine unchanged until a legitimate source is verified. Consider official catch-up viewing, authorized sources, or a separately scoped free-to-air DVB-T/T2 tuner backend. Never remove DRM or circumvent access restrictions.
-- TO BE EVALUATED: a local recording editor with selection of programme start/end and optional manual commercial cuts. Keep the original file and export a new copy. No automatic ad removal commitment.
-- Longer-term: evaluate resilient temporary recording containers and audio-only radio recording.
+- 1.2.2 stable: released. LA7 recording compatibility validated.
+- 1.2.3 experimental: RAI protection diagnostics completed; recording suspended pending an authorized eligible Internet source. No terrestrial tuner support.
+- 1.3-H1/H2/H3: remote profiles, IR setup wizard, custom mappings and profile management.
+- 1.3-H3b: Direct TV audio handling and UI fixes.
+- 1.3-H3c: settings typography, recording section spacing, toolbar indicators and volume OSD.
+- 1.3-H4: complete context-sensitive actions across players; individual profile import/export.
+- 1.3-H5: optional session master volume for Linux, Windows and macOS; additional model-specific presets pending verified documentation.
+- 1.3-H5b: default master-volume opt-in setting enabled unless explicitly disabled; Linux PipeWire fallback and STRONG documentation corrections. Additional model-specific presets remain pending.
+- 1.3-H5c: frontend-scoped master volume (superseded).
+- 1.3-H5d: automatic direct system volume, one-time internal fallback; no startup/shutdown audio writes. Additional verified presets still pending.
+- 1.3-H5e: recording feedback, disk occupancy, nonlinear volume and OSD, remote wizard and diagnostics ergonomics.
+- 1.3-H5f: compact full-catalogue remote configuration, disk legend, diagnostics accordion, recording layout, transient recording errors and milder volume curve. Additional public presets dropped; Keyboard, STRONG and custom profiles retained.
+- 1.3-RC1: H5f validation passed on Linux; final remote grid refinements, recording legend and failure messages, prerelease version metadata. Remaining RCs: bug fixes and platform validation only.
+- 1.3-RC2: LA7 recording preflight and guide status fixes; final real-stream validation before release.
+- 1.3.0: RC2 Linux validation passed; final stream warning and circular toast indicators. Source ready for final checks and release packaging on Linux, Windows and macOS; Windows/macOS runtime validation remains pending.
+- Later: audio-only radio recording; crash-resistant temporary recording storage.
+- Evaluate official RAI catch-up viewing separately; revisit recording only if an eligible source is identified.
+- TO BE EVALUATED: non-destructive local recording editor for programme trimming and manual commercial cuts; preserve the original file.
+- Excluded: production minification and terrestrial television hardware support.
