@@ -49,11 +49,11 @@ Windows users can run the downloaded installer. See the [user guide](docs/user-g
 
 ## What to know
 
-Stream availability and programme coverage depend on providers. Some services require subscriptions. EasyMedia does not bypass authentication, DRM or geographical restrictions. Record only content you are authorized to record. Native RaiPlay recording is not enabled; some RaiPlay channels have known playback or guide limitations. Configurable remote profiles and system-volume control have been tested interactively on Ubuntu with FLIRC; Windows and macOS runtime validation remains pending.
+Stream availability and programme coverage depend on providers. Some services require subscriptions. EasyMedia does not bypass authentication, DRM or geographical restrictions. Record only content you are authorized to record. Radio listening is supported; audio-only radio recording and improved crash recovery are planned for 1.4, not available in 1.3. Native RaiPlay recording is not enabled; some RaiPlay channels have known playback or guide limitations. Configurable remote profiles and system-volume control have been tested interactively on Ubuntu with FLIRC; Windows and macOS runtime validation remains pending.
 
 ## Development and feedback
 
-See [build instructions](BUILD.md), [changelog](CHANGELOG.md) and [user guide](docs/user-guide.md). Report bugs or suggest improvements in [GitHub Issues](https://github.com/marcolino/easymedia/issues). Include your OS, version and reproduction steps; never include private stream tokens or credentials.
+See [build instructions](BUILD.md), [changelog](CHANGELOG.md), [roadmap](docs/development/roadmap.md) and [user guide](docs/user-guide.md). Report bugs or suggest improvements in [GitHub Issues](https://github.com/marcolino/easymedia/issues). Include your OS, version and reproduction steps; never include private stream tokens or credentials.
 
 If EasyMedia is useful to you, consider starring the repository or sharing it with someone who might enjoy it.
 

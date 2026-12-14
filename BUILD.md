@@ -66,7 +66,7 @@ Protect manually approved translations in `src/locales/translation-overrides.jso
 npm run build:linux  # Debian x64
 npm run pack:linux   # unpacked Linux x64
 npm run build:win    # Windows NSIS x64
-npm run build        # checks, Windows and Linux packages
+npm run build        # checks and native-platform packages
 ```
 
 Output is in `dist/`. Local pre-build hooks increment `src/config/build-info.json`. The CI workflow invokes electron-builder directly and does not increment or commit this counter; identify CI builds by tag, commit and workflow run. Preserve existing build metadata when applying updates.
@@ -75,28 +75,20 @@ Output is in `dist/`. Local pre-build hooks increment `src/config/build-info.jso
 
 The **Build macOS** workflow builds Intel and Apple Silicon packages. The **Build release packages** workflow builds Linux x64 (Debian and AppImage), Windows x64 (NSIS), macOS arm64 and macOS x64 (DMG and ZIP). It runs validation on each runner, generates the macOS icon from the PNG source, verifies macOS binary architecture and collects installers with platform-specific names.
 
-Manual runs upload artifacts for 14 days. A pushed version tag matching `package.json` triggers the same builds and creates a draft GitHub Release with SHA-256 checksums after all jobs succeed. The draft must be reviewed and published manually. The four-platform manual workflow has succeeded; tag-triggered draft creation still needs verification for the first release.
+Manual runs upload artifacts for 14 days. A pushed version tag matching `package.json` triggers the same builds and creates a draft GitHub Release with SHA-256 checksums after all jobs succeed. The draft must be reviewed and published manually. Tag-triggered packaging has succeeded through 1.3.0; successful builds do not establish runtime compatibility.
 
-### Release 1.2.0
+### Release procedure
 
-From a clean checkout with the release documentation installed:
-
-```bash
-npm version 1.2.0 --no-git-tag-version
-npm run check
-git add package.json package-lock.json README.md BUILD.md CHANGELOG.md
-git commit -m "Prepare EasyMedia 1.2.0"
-git push origin main
-```
-
-Ensure all preceding source changes are committed and pushed before tagging. Review the diff, run the manual build if desired, then:
+Follow the [permanent release checklist](docs/releases/checklist.md). Set the intended version in both package files (for example `npm version 1.4.0 --no-git-tag-version` when preparing 1.4.0), run checks, commit documentation and screenshots, and merge the release branch into main. Push main before creating an annotated tag matching the package version.
 
 ```bash
-git tag -a v1.2.0 -m "EasyMedia 1.2.0"
-git push origin v1.2.0
+git status --short
+git tag -a v1.4.0 -m "EasyMedia 1.4.0"
+git push origin v1.4.0
+gh run list --limit 10
 ```
 
-Review the resulting draft at https://github.com/marcolino/easymedia/releases. Verify all seven installers and `SHA256SUMS.txt`, and replace generated notes with the 1.2.0 section of CHANGELOG.md if desired. Do not publish until the desired runtime checks are complete; label macOS builds experimental. Download the assets and run `sha256sum -c SHA256SUMS.txt` on Linux.
+The version above is an example, not an instruction to tag a development snapshot. Watch the run for the final commit. Review all seven packages and SHA256SUMS.txt in the draft; download assets and verify checksums. When ready, publish with `gh release edit v1.4.0 --draft=false --prerelease=false --latest`. Do not publish before reviewing platform limitations.
 
 ### macOS and DRM
 
@@ -115,7 +107,7 @@ Development uses `easymedia-dev` and packaged builds use `easymedia` under the O
 - Direct TV network interruption: retained frame, prompt loading indicator, recovery and usable controls on failure.
 - Export/import, cancellation, invalid data, backup, restart and preserved authentication.
 - Netflix login, playback and ordinary typing; F10 returns to Home from interactive services.
-- Install and run on each target OS; verify icons, fonts, audio, DRM and fullscreen. Physical macOS and IR hardware tests remain pending.
+- Install and run on each target OS; verify icons, fonts, audio, DRM and fullscreen. Physical macOS runtime tests remain pending; FLIRC was tested on Ubuntu in 1.3.
 
 Rai Storia, Rai Yoyo and Rai Gulp returned errors in H7 testing. Stream URLs and third-party sites can change independently of EasyMedia. Do not mark untested platforms or services as verified.
 

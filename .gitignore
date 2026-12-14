@@ -5,6 +5,5 @@ dist/
 out/
 build/
 /vendor/ffmpeg/
-
 /backup/
 /release-assets/

@@ -8,7 +8,7 @@ EasyMedia is a desktop launcher for live television, internet radio and subscrip
 
 | Platform | Package | Status |
 |---|---|---|
-| Linux x64 | Debian `.deb` / AppImage | Ubuntu development tested; 1.3 installers pending verification |
+| Linux x64 | Debian `.deb` / AppImage | Ubuntu runtime tested; 1.3 packaging succeeded |
 | Windows x64 | NSIS `.exe` | 1.3 runtime verification pending |
 | macOS ARM64 and Intel x64 | `.dmg` / `.zip` | Experimental; packaging verified, runtime and DRM unverified |
 
@@ -101,7 +101,7 @@ Netflix login and playback have been confirmed in the Linux development environm
 
 The XMLTV guide supports a primary provider and additional feeds configured in `src/config/epg.json`, with independent caches and channel-level fallback. No additional online provider is enabled by default. Italiana currently lacks guide coverage in the tested configuration.
 
-Immediate, scheduled and recurring recordings use FFmpeg for eligible accessible streams. Playback availability alone does not imply recording availability. Native RaiPlay recording is experimental and not enabled in the stable release; local HLS recording tests do not establish live RAI recording compatibility. RAI has been contacted for clarification about personal recording authorization. EasyMedia does not circumvent DRM, authentication, geographic restrictions or other access controls. Rai Radio 2 video was missing from the tested H7 interface; Rai Storia, Rai Yoyo and Rai Gulp returned playback errors. These issues are deferred. Recording preserves the original audio independently of listening volume. The recording view includes disk usage, playback progress and diagnostics. A failed preliminary stream check is an advisory warning: the recording remains scheduled.
+Radio recording is not available in 1.3. An abrupt shutdown may leave the current MP4 segment unreadable; improved recovery is planned for 1.4. Immediate, scheduled and recurring TV recordings use FFmpeg for eligible accessible streams. Playback availability alone does not imply recording availability. Native RaiPlay recording is experimental and not enabled in the stable release; local HLS recording tests do not establish live RAI recording compatibility. RAI has been contacted for clarification about personal recording authorization. EasyMedia does not circumvent DRM, authentication, geographic restrictions or other access controls. Rai Radio 2 video was missing from the tested H7 interface; Rai Storia, Rai Yoyo and Rai Gulp returned playback errors. These issues are deferred. Recording preserves the original audio independently of listening volume. The recording view includes disk usage, playback progress and diagnostics. A failed preliminary stream check is an advisory warning: the recording remains scheduled.
 
 ## Profiles, backup and reset
 
