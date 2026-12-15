@@ -172,7 +172,7 @@
     $(id).title = $(id).textContent;
     $(id).setAttribute('aria-label', $(id).title);
   }
-  $('web').hidden = !info.channel.url;
+  $('web').hidden = $('retry').hidden = true;
   $('web').onclick = () => api.directTVWeb();
   $('retry').onclick = () => {
     attempts = 0;
@@ -219,6 +219,7 @@
     failed = true;
     $('web').hidden = !info.channel.url;
     $('retry').hidden = false;
+    $('web').disabled = $('retry').disabled = false;
     showLoading();
     console.warn('Direct TV:', reason);
     stop();
@@ -258,10 +259,9 @@
     stop();
     failed = false;
     connecting = true;
-    $('web').hidden = !info.channel.url;
-    $('retry').hidden = false;
+    $('web').hidden = $('retry').hidden = true;
     showLoading();
-    $('web').disabled = $('retry').disabled = true;
+    $('web').disabled = $('retry').disabled = false;
     lastProgress = Date.now();
     lastTime = -1;
     $('status').classList.remove('offline-error');
@@ -276,6 +276,8 @@
       spinner.hidden = true;
       $('status').textContent = t('No network connection');
       $('status').classList.add('offline-error');
+      $('web').hidden = !info.channel.url;
+      $('retry').hidden = false;
       $('web').disabled = $('retry').disabled = false;
       return;
     }

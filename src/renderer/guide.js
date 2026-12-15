@@ -612,7 +612,18 @@
           info.append(summary);
           if (entry.error) info.append(make('p', '', t(entry.error)));
           const actions = make('div', 'recording-dialog-actions');
-          if (developerDiagnostics) actions.append(button(t('Copy diagnostics'), () => navigator.clipboard.writeText(details)));
+          if (developerDiagnostics) {
+            const copy = button(t('Copy diagnostics'), async () => {
+              try {
+                await navigator.clipboard.writeText(details);
+                copy.textContent = '✓ ' + t('Copy diagnostics');
+              } catch (error) {
+                console.error('Copy diagnostics:', error);
+                copy.textContent = '⚠ ' + t('Copy diagnostics');
+              }
+            });
+            actions.append(copy);
+          }
           actions.append(button(t('Close'), () => info.close()));
           if (developerDiagnostics) info.append(pre);
           else {
@@ -621,6 +632,7 @@
             info.append(accordion);
           }
           info.append(actions);
+          info.addEventListener('keydown', e => e.stopPropagation());
           info.addEventListener('close', () => info.remove());
           document.body.append(info); info.showModal();
         };

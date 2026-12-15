@@ -5,7 +5,7 @@ const { mediaTool } = require('./media-tools');
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawn, spawnSync, execFile } = require('node:child_process');
-const { randomUUID } = require('node:crypto');
+const { randomUUID, createHash } = require('node:crypto');
 
 
 const factoryLa7 = require('./config/tvs.json').find(channel => channel.id === 'la7').directUrl;
@@ -17,6 +17,8 @@ function recordingInputArgs(channel, url) {
   }
   return args;
 }
+
+const minimumMediaDuration = 1;
 
 function completionTolerance(expected) {
   return Math.min(60, Math.max(15, expected * 0.01));
@@ -66,6 +68,7 @@ function createRecorder(profile, defaultFolder, resolveChannel, options = {}) {
     state = JSON.parse(fs.readFileSync(file, 'utf8'));
   }
   state.rules ??= [];
+  state.aacStreams ??= {};
   state.autoStopImmediate ??= true;
   state.margins = { pre: 5, post: 10 };
   let shuttingDown = false;
@@ -184,7 +187,7 @@ function createRecorder(profile, defaultFolder, resolveChannel, options = {}) {
   }
 
   function isPlayable(entry) {
-    if (entry.mediaUsable === false || !['completed', 'partial', 'stopped', 'interrupted'].includes(entry.status) || !entry.file) {
+    if (entry.mediaUsable === false || entry.videoRecoverable === true || entry.integrityFallback != null || (Number.isFinite(entry.mediaDuration) && entry.mediaDuration < minimumMediaDuration) || !['completed', 'partial', 'stopped', 'interrupted'].includes(entry.status) || !entry.file) {
       return false;
     }
     try {
@@ -261,7 +264,7 @@ function createRecorder(profile, defaultFolder, resolveChannel, options = {}) {
         const date = dateKey(p.start);
         const title = p.title?.[0]?.text;
         if (!title || titleKey(title) !== titleKey(rule.title) || date < rule.from ||
-            (rule.until && date > rule.until) || p.start <= now() || p.stop <= p.start) continue;
+            (rule.until && date > rule.until) || p.stop <= now() || p.stop <= p.start) continue;
         if (state.entries.some(e => e.channelId === rule.channelId && e.start === p.start)) continue;
         state.entries.push({ channelId: rule.channelId, name: row.name, title, start: p.start, stop: p.stop, epgProvider: p.epgProvider,
           recordStart: Math.max(now(), p.start - state.margins.pre * 60000), recordStop: p.stop + state.margins.post * 60000,
@@ -312,7 +315,9 @@ function createRecorder(profile, defaultFolder, resolveChannel, options = {}) {
       }
       entry.startedAt ??= now();
       const segmentFile = entry.file;
-      const attempt = { launchedAt: now(), sourceIndex: urlIndex };
+      const streamKey = createHash('sha256').update(urls[urlIndex]).digest('hex');
+      const aacFilter = state.aacStreams[streamKey] === true || entry.attempts?.some(attempt => attempt.sourceIndex === urlIndex && /Malformed AAC bitstream detected/i.test(attempt.stderr || '')) || false;
+      const attempt = { launchedAt: now(), sourceIndex: urlIndex, file: segmentFile, container: 'fragmented-mp4', aacFilter, streamKey };
       (entry.attempts ??= []).push(attempt);
       if (!options.spawn) {
         const version = spawnSync(local?.executable || mediaTool('ffmpeg'), ['-version'], { encoding: 'utf8', timeout: 5000, windowsHide: true });
@@ -327,7 +332,9 @@ function createRecorder(profile, defaultFolder, resolveChannel, options = {}) {
         ...(entry.manualStop ? [] : ['-t', String(Math.max(1, Math.ceil((recordingStop(entry) - now()) / 1000)))]),
         '-map', '0:v:0?', '-map', '0:a:0?',
         '-c', 'copy',
-        '-movflags', '+faststart',
+        ...(aacFilter ? ['-bsf:a', 'aac_adtstoasc'] : []),
+        '-movflags', '+delay_moov+default_base_moof+frag_keyframe',
+        '-frag_duration', '2000000', '-flush_packets', '1',
         '-f', 'mp4', entry.file
       ], {
         stdio: ['pipe', 'pipe', 'pipe'],
@@ -406,21 +413,27 @@ function createRecorder(profile, defaultFolder, resolveChannel, options = {}) {
         entry.missingDuration = entry.manualStop ? null : Math.max(0, entry.expectedDuration - duration);
         attempt.rejectedExtensions = rejectedExtensions(diagnostic);
         attempt.stderr = sanitizeDiagnostic(diagnostic);
+        attempt.manualStop = !!entry.stopRequested && stopping.has(entry.id);
         attempt.scheduledStop = stopping.has(entry.id) && now() >= recordingStop(entry);
         save();
         const requested = entry.stopRequested || shuttingDown;
         clearExit(entry.id);
-        if (duration > 0) {
+        if (duration >= minimumMediaDuration && !/Malformed AAC bitstream detected/i.test(diagnostic)) {
           (entry.segments ??= []).push({ file: segmentFile, duration });
         } else if (fs.existsSync(segmentFile)) {
           // Preserve even unprobeable output for manual recovery.
           (entry.unusableSegments ??= []).push(segmentFile);
         }
         const denied = /\b(?:401|403|451)\b|access denied|forbidden|geo.?restrict|unauthorized/i.test(diagnostic);
-        if (!requested && !denied && !duration && /Error opening input/i.test(diagnostic) &&
+        if (!requested && !denied && duration < minimumMediaDuration && /Error opening input/i.test(diagnostic) &&
             urlIndex + 1 < urls.length && now() < recordingStop(entry)) {
           active.delete(entry.id);
           start(entry, urlIndex + 1);
+          return;
+        }
+        if (!requested && !denied && !aacFilter && /Malformed AAC bitstream detected/i.test(diagnostic) && now() < recordingStop(entry)) {
+          active.delete(entry.id);
+          start(entry, urlIndex);
           return;
         }
         const remaining = recordingStop(entry) - now();
@@ -453,15 +466,22 @@ function createRecorder(profile, defaultFolder, resolveChannel, options = {}) {
     const expected = (recordingStop(entry) - recordingStart(entry)) / 1000;
     const complete = (valid, usable, duration) => {
       entry.mediaDuration = duration;
-      entry.expectedDuration = entry.manualStop ? null : expected;
-      entry.missingDuration = entry.manualStop ? null : Math.max(0, expected - duration);
+      entry.expectedDuration = entry.manualStop || entry.stopRequested ? null : expected;
+      entry.missingDuration = entry.manualStop || entry.stopRequested ? null : Math.max(0, expected - duration);
       entry.integrityChecked = valid;
-      entry.integrityWarning = usable && !valid;
+      const last = entry.attempts?.at(-1);
+      const cleanStop = last?.manualStop && code === 255 && !signal && !diagnostic.trim();
+      if (valid && usable && last?.aacFilter && last.streamKey) {
+        state.aacStreams[last.streamKey] = true;
+      }
+      const acquisitionFailed = Boolean(entry.joinFailed || signal || (code !== 0 && !last?.scheduledStop && !cleanStop) ||
+        entry.attempts?.some(attempt => attempt.duration < minimumMediaDuration && !attempt.scheduledStop));
+      entry.integrityWarning = !valid || acquisitionFailed;
       entry.mediaUsable = usable;
       let status = usable ? classify(entry, duration) : 'failed';
-      if (usable && (!valid || signal || (code !== 0 && !entry.attempts?.at(-1)?.scheduledStop) || entry.joinFailed)) status = 'partial';
-      if (entry.stopRequested && usable) status = 'stopped';
-      if (entry.interrupted) status = 'interrupted';
+      if (usable && (!valid || acquisitionFailed)) status = 'partial';
+      if (entry.stopRequested && usable && valid && !acquisitionFailed) status = 'stopped';
+      if (entry.interrupted && usable) status = 'interrupted';
       entry.finishedAt = now();
       entry.error = status === 'failed' ? (/\b(?:401|403|451)\b|access denied|forbidden|unauthorized/i.test(diagnostic) ? 'Access denied' : duration ? 'Media integrity check failed' : 'No usable video detected') :
         status === 'partial' ? (!valid ? 'Media integrity check failed' : entry.joinFailed ? 'Segment joining failed' : 'Insufficient media duration') : undefined;
@@ -469,7 +489,9 @@ function createRecorder(profile, defaultFolder, resolveChannel, options = {}) {
     };
     const validate = () => {
       const duration = entry.file ? probe(entry.file) : 0;
-      if (!duration) return complete(false, false, 0);
+      if (duration < minimumMediaDuration) return complete(false, false, duration);
+      delete entry.videoRecoverable;
+      delete entry.integrityFallback;
       const result = validateMedia(entry.file, duration, entry.integrityDiagnostics ??= []);
       const done = valid => {
         if (valid || options.validate) return complete(valid, valid, duration);
@@ -479,7 +501,8 @@ function createRecorder(profile, defaultFolder, resolveChannel, options = {}) {
             '-map', '0:v:0', '-frames:v', '1', '-progress', 'pipe:1', '-f', 'null', '-'],
           { timeout: 15000, windowsHide: true }, (error, stdout, stderr) => {
             entry.integrityFallback = { exitCode: error?.code ?? 0, stderr: sanitizeDiagnostic(stderr) };
-            complete(false, !error && /^frame=\s*[1-9]\d*/m.test(stdout), duration);
+            entry.videoRecoverable = !error && /^frame=\s*[1-9]\d*/m.test(stdout);
+            complete(false, false, duration);
             resolve();
           });
         });
@@ -489,6 +512,39 @@ function createRecorder(profile, defaultFolder, resolveChannel, options = {}) {
     };
     if (segments.length) entry.file = segments[0].file;
     if (segments.length <= 1) {
+      // Synthetic probes deliberately bypass real media operations.
+      if (segments.length === 1 && !options.probe && entry.attempts?.some(attempt =>
+        attempt.file === entry.file && attempt.container === 'fragmented-mp4')) {
+        const source = entry.file;
+        const temporary = source + '.' + randomUUID() + '.finalizing.mp4';
+        const finalizeSingle = async () => {
+          entry.finalizingFile = temporary;
+          save();
+          try {
+            await new Promise((resolve, reject) => execFile(mediaTool('ffmpeg'), [
+              '-nostdin', '-v', 'error', '-xerror', '-i', source,
+              '-map', '0:v:0', '-map', '0:a:0?', '-c', 'copy',
+              '-movflags', '+faststart', '-n', temporary
+            ], { windowsHide: true, timeout: 600000 }, error => error ? reject(error) : resolve()));
+            const duration = probe(temporary);
+            if (!duration || Math.abs(duration - segments[0].duration) > 1 ||
+                !await validateMedia(temporary, duration, entry.finalizationDiagnostics ??= [])) {
+              throw Error('Finalized media validation failed');
+            }
+            // Same-directory atomic replacement: the original remains until validation succeeds.
+            fs.renameSync(temporary, source);
+          } catch (error) {
+            entry.finalizationWarning = sanitizeDiagnostic(error.message);
+          } finally {
+            try { fs.rmSync(temporary, { force: true }); } catch { /* Retain for inspection. */ }
+            if (!fs.existsSync(temporary)) delete entry.finalizingFile;
+            save();
+          }
+          await validate();
+        };
+        validating.set(entry.id, finalizeSingle().finally(() => validating.delete(entry.id)));
+        return;
+      }
       const pending = validate();
       if (pending) validating.set(entry.id, Promise.resolve(pending).finally(() => validating.delete(entry.id)));
       return;
@@ -653,7 +709,7 @@ function createRecorder(profile, defaultFolder, resolveChannel, options = {}) {
     if (entry.status === 'recording') {
       // An interrupted process has not completed validation. Never promote it on duration alone.
       entry.status = 'failed';
-      const usable = (entry.segments || []).filter(segment => fs.existsSync(segment.file) && segment.duration > 0);
+      const usable = (entry.segments || []).filter(segment => fs.existsSync(segment.file) && segment.duration >= minimumMediaDuration);
       if (usable.length) {
         entry.file = usable.reduce((best, segment) => segment.duration > best.duration ? segment : best).file;
         entry.status = 'interrupted';

@@ -351,3 +351,10 @@
 #epg-guide .guide-recording-error { color: #ff8585; font-size: 1.15em; font-weight: 600; margin: 8px 0; overflow-wrap: anywhere; }
 :root[data-theme="light"] #epg-guide .guide-recording-error { color: #a52222; }
 @media (prefers-color-scheme: light) { :root[data-theme="system"] #epg-guide .guide-recording-error { color: #a52222; } }
+
+#epg-guide .recording-status[data-status="recording"] { background: #44292d; color: #ffb0b0; }
+#epg-guide .recording-status[data-status="pending"] { background: #403822; color: #f3d37d; }
+.recording-dialog-actions button { cursor: pointer; transition: background-color .12s, transform .08s; }
+.recording-dialog-actions button:hover { background: var(--em-465063, #465063); }
+.recording-dialog-actions button:active { transform: translateY(1px); filter: brightness(.8); }
+.recording-dialog-actions button:focus-visible { outline: 2px solid #4d7dde; outline-offset: 2px; }

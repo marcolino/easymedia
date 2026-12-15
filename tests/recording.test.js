@@ -66,8 +66,10 @@ test('stopping an active recording preserves the playable file', () => {
     assert.equal(child.stdin.writableEnded, false);
     recorder.stopRecording(entry.id);
     assert.equal(child.stdin.writableEnded, true);
-    child.emit('close', 0);
+    child.emit('close', 255);
     assert.equal(recorder.list().entries[0].status, 'stopped');
+    assert.equal(recorder.list().entries[0].integrityWarning, false);
+    assert.equal(recorder.list().entries[0].missingDuration, null);
     assert.ok(fs.existsSync(entry.file));
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
@@ -214,7 +216,8 @@ test('recording validation must finish before completion; corrupt media fails', 
       now: () => 1000, available: () => true, probe: () => 910,
       validate: () => new Promise(resolve => { resolveValidation = resolve; }),
       spawn: (_command, args) => {
-        assert.ok(args.includes('+faststart'));
+        assert.ok(args.includes('+delay_moov+default_base_moof+frag_keyframe'));
+        assert.ok(args.includes('2000000'));
         assert.ok(!args.includes('aac_adtstoasc'));
         child = new EventEmitter();
         child.stdin = new PassThrough();
@@ -347,7 +350,8 @@ test('recovery preserves a usable segment and stops retrying on user request', a
     recorder.stopRecording(entry.id);
     child.emit('close', 0);
     const result = recorder.list().entries[0];
-    assert.equal(result.status, 'stopped');
+    assert.equal(result.status, 'partial');
+    assert.equal(result.integrityWarning, true);
     assert.equal(result.file, entry.file);
     assert.equal(result.playable, true);
     assert.equal(result.attempts.length, 2);
@@ -390,6 +394,128 @@ test('immediate manual recording omits time limit and persists preference', () =
     child.emit('close', 0);
     assert.equal(recorder.list().entries[0].status, 'stopped');
     assert.equal(recorder.list().autoStopImmediate, false);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('AAC muxer error triggers a targeted retry and excludes tiny segments', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'easymedia-aac-'));
+  const launches = [];
+  try {
+    const recorder = createRecorder(root, root, () => ({ directUrl: 'https://example.org/live' }), {
+      now: () => 1000, available: () => true,
+      probe: filename => fs.readFileSync(filename, 'utf8') === 'tiny' ? 0.04 : 12,
+      spawn: (_command, args) => {
+        const child = new EventEmitter();
+        child.stdin = new PassThrough();
+        child.stderr = new PassThrough();
+        fs.writeFileSync(args.at(-1), launches.length ? 'good' : 'tiny');
+        launches.push({ child, args });
+        return child;
+      }
+    });
+    const entry = recorder.add({ channelId: 'canale5', name: 'Canale 5', title: 'Test', start: 1000, stop: 90000 }).entries[0];
+    assert.ok(!launches[0].args.includes('aac_adtstoasc'));
+    launches[0].child.stderr.write('Malformed AAC bitstream detected');
+    launches[0].child.emit('close', 1);
+    assert.equal(launches.length, 2);
+    assert.ok(launches[1].args.includes('aac_adtstoasc'));
+    recorder.stopRecording(entry.id);
+    launches[1].child.emit('close', 0);
+    const result = recorder.list().entries[0];
+    assert.equal(result.status, 'partial');
+    assert.equal(result.playable, true);
+    assert.equal(result.integrityWarning, true);
+    assert.equal(result.segments.length, 1);
+    assert.equal(result.unusableSegments.length, 1);
+    assert.ok(fs.existsSync(launches[0].args.at(-1)));
+    const saved = JSON.parse(fs.readFileSync(path.join(root, 'recordings.json'), 'utf8'));
+    assert.equal(Object.values(saved.aacStreams).length, 1);
+    assert.equal(Object.values(saved.aacStreams)[0], true);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test('manual stop cannot promote a 40ms recording to playable', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'easymedia-tiny-'));
+  let child;
+  try {
+    const recorder = createRecorder(root, root, () => ({ directUrl: 'https://example.org/live' }), {
+      now: () => 1000, available: () => true, probe: () => 0.04,
+      spawn: (_command, args) => {
+        child = new EventEmitter();
+        child.stdin = new PassThrough();
+        fs.writeFileSync(args.at(-1), 'tiny');
+        return child;
+      }
+    });
+    const entry = recorder.add({ channelId: 'canale5', name: 'Canale 5', title: 'Test', start: 1000, stop: 90000 }).entries[0];
+    recorder.stopRecording(entry.id);
+    child.emit('close', 1);
+    const result = recorder.list().entries[0];
+    assert.equal(result.status, 'failed');
+    assert.equal(result.playable, false);
+    assert.equal(result.mediaDuration, 0.04);
+    assert.equal(result.integrityWarning, true);
+    assert.ok(fs.existsSync(entry.file));
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test('recurring rules include programmes already in progress', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'easymedia-late-'));
+  const start = +new Date(2026, 11, 15, 17, 30);
+  const stop = start + 90 * 60000;
+  const now = start + 20 * 60000;
+
+  try {
+    const recorder = createRecorder(
+      root, root,
+      () => ({ directUrl: 'https://example.org/live' }),
+      {
+        now: () => now,
+        available: () => true
+      }
+    );
+
+    recorder.addRule({
+      channelId: 'nove',
+      name: 'NOVE',
+      title: 'Little Big Italy'
+    }, '2026-12-14', null);
+
+    const rows = [{
+      id: 'nove',
+      name: 'NOVE',
+      programmes: [
+        {
+          start,
+          stop,
+          title: [{ text: 'Little Big Italy' }]
+        },
+        {
+          start: start - 7200000,
+          stop: start - 3600000,
+          title: [{ text: 'Little Big Italy' }]
+        }
+      ]
+    }];
+
+    recorder.syncRules(rows);
+    recorder.syncRules(rows);
+
+    const entries = recorder.list().entries;
+
+    assert.equal(entries.length, 1);
+    assert.equal(entries[0].status, 'pending');
+    assert.equal(entries[0].recordStart, now);
+    assert.equal(entries[0].recordStop, stop + 600000);
+    assert.equal(entries[0].start, start);
+
+    recorder.cancel(entries[0].id);
+    recorder.syncRules(rows);
+
+    assert.equal(recorder.list().entries.length, 1);
+    assert.equal(recorder.list().entries[0].status, 'cancelled');
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
