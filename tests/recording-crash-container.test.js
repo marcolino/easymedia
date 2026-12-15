@@ -59,12 +59,12 @@ test('H1c compares delayed MP4 initialization and MPEG-TS for H264/AAC stream co
   if (spawnSync(ffmpeg, ['-version']).status !== 0) return t.skip('Media tools unavailable');
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'easymedia-h1c-'));
   try {
-    const source = path.join(root, 'input.ts');
+    const source = path.join(__dirname, 'fixtures', 'h264-aac.ts');
+    assert.ok(fs.existsSync(source), 'Missing H264/AAC test fixture');
     const run = args => {
       const result = spawnSync(ffmpeg, ['-v', 'error', '-xerror', ...args], { encoding: 'utf8', timeout: 20000 });
       assert.equal(result.status, 0, result.stderr);
     };
-    run(['-f', 'lavfi', '-i', 'testsrc2=size=160x120:rate=25', '-f', 'lavfi', '-i', 'sine=sample_rate=48000', '-t', '4', '-c:v', 'libx264', '-g', '25', '-c:a', 'aac', '-f', 'mpegts', source]);
     for (const mode of ['delayed', 'transport']) {
       const capture = path.join(root, mode + (mode === 'delayed' ? '.mp4' : '.ts'));
       const final = path.join(root, mode + '-final.mp4');
